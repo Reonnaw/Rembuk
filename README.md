@@ -1,36 +1,130 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# REMBUK
 
-## Getting Started
+Where art meets perspectives.
 
-First, run the development server:
+REMBUK is a studio for independent artists. You bring an artwork, four AI specialists discuss it
+with you, and you decide which of their recommendations to keep. Afterwards you can register a file
+fingerprint, issue a digital certificate and, if you want, prepare an NFT.
+
+This repository holds the website: the Next.js app, the Supabase schema and the client side of the
+API. The agent backend (FastAPI) and the Web3 module are separate and connect through the interfaces
+described below.
+
+## Run it
+
+Requires Node 22 or later and pnpm.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Without any configuration the app runs in demo mode, so every screen can be tried right away. Copy
+`.env.example` to `.env.local` to connect real services. The two connections are independent.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variable | When empty | When set |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Sign-in is a local cookie. Data stays in this browser (IndexedDB). | Supabase Auth, Postgres and Storage |
+| `NEXT_PUBLIC_API_URL` | Scripted agents fill templates with your input and pixel measurements | Your FastAPI service |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The studio shows a notice while either part is in demo mode.
 
-## Learn More
+| Command | Does |
+| --- | --- |
+| `pnpm test` | Unit and integration tests |
+| `pnpm typecheck` | Route types and TypeScript |
+| `pnpm lint` | ESLint |
+| `pnpm build` | Production build |
 
-To learn more about Next.js, take a look at the following resources:
+## Set up Supabase
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Create a project and run `supabase/migrations/0001_studio.sql` in the SQL editor, or with
+   `supabase db push`. It creates the tables, the policies and the private `artworks` bucket.
+2. Under Authentication, URL Configuration, set the site URL and add
+   `https://your-domain/auth/callback**` to the redirect list. Add the localhost address for
+   development.
+3. Put the project URL and the publishable key in `.env.local`, and in the Vercel project settings.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The service role key is never used here. Every query runs with the artist's session, and Row Level
+Security limits it to their own rows.
 
-## Deploy on Vercel
+- Each table carries `user_id`, and foreign keys include it. A row cannot point at another artist's
+  artwork or discussion.
+- Column grants keep records append-only. Clients cannot rewrite a hash, a certificate, a message or
+  the text of a report. They can update a discussion's status, the artist's decisions and a chain
+  reference.
+- Original files have no update or delete policy.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## How it fits together
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+app/                  routes, server actions, the session callback, /api/fingerprint
+components/           screens and controls
+lib/domain/           entities, status rules, report assembly, limitation texts
+lib/studio.ts         runs discussions, reports, decisions and verification
+lib/store/            StudioStore: Supabase or in-browser
+lib/agents/           AgentApi: FastAPI client or scripted agents
+lib/web3/             Web3Service: simulated until the live module is connected
+supabase/migrations/  schema, policies, storage bucket
+proxy.ts              session refresh and route protection
+```
+
+`lib/studio.ts` holds the rules and knows only the three interfaces, so each side can be replaced on
+its own. Field names in `lib/domain/types.ts` match the database columns and the API payloads.
+
+A discussion moves through `queued`, `running`, `awaiting_artist` and `reported`. A failed or
+interrupted run goes back to `queued` and keeps the replies it already has. Each new report is a new
+version, and decisions on older versions are closed.
+
+## Connect the agent backend
+
+See [docs/api-contract.md](docs/api-contract.md) for the two endpoints.
+
+## Connect the Web3 module
+
+Implement `Web3Service` from `lib/web3/types.ts` and change the export in `lib/web3/index.ts`:
+
+```ts
+export const web3Service: Web3Service = liveWeb3Service;
+```
+
+| Member | Called when | Must return |
+| --- | --- | --- |
+| `mode` | Always | `"live"`. This removes the simulation labels. |
+| `connectWallet()` | The artist presses Connect wallet | Address and network |
+| `registerHash(input)` | The artist records a fingerprint | Network and transaction reference |
+| `mintArtwork(input)` | The artist has ticked all three approvals | The same, plus contract address and token ID |
+
+Throw an `Error` with a readable message when something fails, for example when the artist declines
+in the wallet. The message is shown next to the button. The app stores receipts in `artwork_hashes`
+and `nft_assets`. If saving fails after a transaction, the artist gets the reference to keep.
+
+`mintArtwork` receives the original file. IPFS upload, metadata and signing belong to the module.
+Before registering a hash, compute it again from the stored file: `artwork_hashes` is written with
+the artist's own session, so its content is a claim, not proof.
+
+If the module needs a React provider, wrap `children` in `app/studio/layout.tsx`.
+
+## Product limits in the interface
+
+The texts are in `lib/domain/limitations.ts`, and `tests/limitations.test.tsx` checks that they
+appear next to the features they qualify.
+
+- AI critique is subjective.
+- Market notes cannot guarantee a sale. Sourced findings and hypotheses are always listed apart, and
+  a finding without a source link and a retrieval time counts as a hypothesis.
+- A hash does not prove authorship or copyright.
+- Owning an NFT does not transfer copyright, and royalties are not guaranteed.
+- Nothing is changed, published or minted without the artist's approval of that step.
+
+## Design
+
+The interface borrows from museum wall labels and ledgers: hairline rules, flat surfaces, titles in
+italics, tabular figures.
+
+- Libre Franklin, because Franklin Gothic is a common voice of museum labels.
+- IBM Plex Mono only for hashes and IDs, where similar characters must be told apart.
+- Navy marks the main action. Green marks provenance and Web3. Agent colors appear only on the
+  agents' marks.
+- Colors are defined once in `app/globals.css`. Do not set text in Nara's color on `--sunk`: the
+  contrast is 4.26 to 1, below the 4.5 minimum.
