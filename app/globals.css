@@ -1,26 +1,110 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --bg: #f7f6f2;
+  --surface: #ffffff;
+  --sunk: #efece6;
+  --ink: #161615;
+  --muted: #5c5a55;
+  --line: #d8d4ca;
+  --control: #87837a;
+  --accent: #23395d;
+  --on-accent: #ffffff;
+  --provenance: #2d6a4f;
+  --danger: #9b2c2c;
+  --lumi: #3b6e8c;
+  --rana: #8c4a5a;
+  --nara: #8a6a2f;
+  --kavi: #4a5d4e;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #141413;
+  --surface: #1c1c1a;
+  --sunk: #262623;
+  --ink: #efece6;
+  --muted: #a8a59d;
+  --line: #383732;
+  --control: #7a776f;
+  --accent: #a9bedf;
+  --on-accent: #141413;
+  --provenance: #86c2a2;
+  --danger: #e59a94;
+  --lumi: #8dbad3;
+  --rana: #d69baa;
+  --nara: #d0af72;
+  --kavi: #a3b8a7;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* Only the tokens below exist, so stray palette colors fail to compile to anything. */
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-sunk: var(--sunk);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-provenance: var(--provenance);
+  --color-danger: var(--danger);
+  --color-lumi: var(--lumi);
+  --color-rana: var(--rana);
+  --color-nara: var(--nara);
+  --color-kavi: var(--kavi);
+
+  --font-sans: var(--font-franklin), "Franklin Gothic Medium", Arial, sans-serif;
+  --font-mono: var(--font-plex-mono), Consolas, monospace;
+
+  --radius-*: initial;
+  --radius-control: 2px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  button:not(:disabled),
+  summary,
+  label:has(input:not(:disabled)) {
+    cursor: pointer;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition-duration: 0s !important;
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  :root,
+  [data-theme="dark"] {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --ink: #161615;
+    --muted: #5c5a55;
+    --line: #d8d4ca;
+    --provenance: #2d6a4f;
+  }
 }
