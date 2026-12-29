@@ -1,0 +1,264 @@
+"use client";
+
+import { useRouter, useSearchParams } from "next/navigation";
+import { useRef, useState, type FormEvent } from "react";
+import { Limitation } from "@/components/limitation";
+import { Field, Notice, buttonClass, describedBy, inputClass } from "@/components/ui";
+import { AGENTS, OBJECTIVES } from "@/lib/domain/agents";
+import type { Artwork, Objective } from "@/lib/domain/types";
+import { IMAGE_TYPES, MAX_IMAGE_BYTES } from "@/lib/studio";
+import { ArtworkImage, WallLabel } from "./artwork";
+import { LoadState } from "./load-state";
+import { useAction, useLoad, useStudio } from "./provider";
+
+interface Picked {
+  file: File;
+  url: string;
+  width: number;
+  height: number;
+}
+
+type Errors = Partial<Record<"image" | "intention" | "desired_outcome", string>>;
+
+async function readImage(file: File): Promise<Picked> {
+  if (!IMAGE_TYPES.includes(file.type)) throw new Error("Use a PNG, JPEG or WebP file.");
+  if (file.size > MAX_IMAGE_BYTES) throw new Error("This file is larger than 10 MB.");
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new Error("This file could not be opened as an image.");
+  });
+  const { width, height } = bitmap;
+  bitmap.close();
+  return { file, url: URL.createObjectURL(file), width, height };
+}
+
+export function NewSessionForm() {
+  const artworkId = useSearchParams().get("artwork");
+  const { studio } = useStudio();
+  const { data, error, retry } = useLoad(`new:${artworkId}`, async () => ({
+    artwork: artworkId ? await studio.store.get("artworks", artworkId) : null,
+  }));
+  if (!data) return <LoadState what="the form" error={error} retry={retry} />;
+  return <SessionForm key={artworkId} existing={data.artwork} />;
+}
+
+function SessionForm({ existing }: { existing: Artwork | null }) {
+  const router = useRouter();
+  const { studio } = useStudio();
+  const { pending, error, run } = useAction();
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const [errors, setErrors] = useState<Errors>({});
+  // Kept so a retry after a failed second step does not add the artwork twice.
+  const saved = useRef<Artwork | null>(null);
+
+  function showImage(next: Picked | null, message?: string) {
+    if (picked) URL.revokeObjectURL(picked.url);
+    saved.current = null;
+    setPicked(next);
+    setErrors((old) => ({ ...old, image: message }));
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const text = (key: string) => String(values.get(key) ?? "").trim();
+
+    const found: Errors = {
+      image: existing || picked ? undefined : (errors.image ?? "Add an image of the artwork."),
+      intention: text("intention") ? undefined : "Say what you meant. One sentence is enough.",
+      desired_outcome: text("desired_outcome") ? undefined : "Say what you want to come out of this.",
+    };
+    setErrors(found);
+    const first = Object.entries(found).find(([, message]) => message)?.[0];
+    if (first) {
+      form.querySelector<HTMLElement>(`#${first}`)?.focus();
+      return;
+    }
+
+    await run(async () => {
+      saved.current ??=
+        existing ??
+        (await studio.addArtwork({
+          ...picked!,
+          title: text("title"),
+          description: text("description"),
+        }));
+      const discussion = await studio.startSession(saved.current.id, {
+        objective: text("objective") as Objective,
+        intention: text("intention"),
+        desired_outcome: text("desired_outcome"),
+      });
+      // The router keeps this page alive in the background, so clear it for the next session.
+      form.reset();
+      showImage(null);
+      router.push(`/studio/discussions/${discussion.id}`);
+    });
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      onInput={(event) => {
+        const { id } = event.target as HTMLElement;
+        if (id !== "image") setErrors((old) => ({ ...old, [id]: undefined }));
+      }}
+      noValidate
+    >
+      <h1 className="text-3xl font-medium tracking-tight">
+        {existing ? "Start another discussion" : "Bring a piece to the room"}
+      </h1>
+
+      <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16">
+        <div className="space-y-6">
+          {existing ? (
+            <>
+              <div className="flex max-h-[28rem] justify-center bg-sunk p-6">
+                <ArtworkImage artwork={existing} className="max-h-[25rem] max-w-full" />
+              </div>
+              <WallLabel artwork={existing} />
+            </>
+          ) : (
+            <>
+              <div>
+                <label htmlFor="image" className="block text-sm font-medium">
+                  Artwork image
+                </label>
+                <div className="relative mt-1.5 flex min-h-72 items-center justify-center border border-control bg-sunk p-6 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
+                  {picked ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- local preview
+                    <img
+                      src={picked.url}
+                      alt="Preview of the file you chose"
+                      className="max-h-96 max-w-full object-contain"
+                    />
+                  ) : (
+                    <p className="text-center text-sm">
+                      <span className="font-medium underline underline-offset-4">Choose a file</span> or
+                      drop it here
+                    </p>
+                  )}
+                  {/* The input covers the frame, so the browser handles click, keyboard and drop. */}
+                  <input
+                    id="image"
+                    type="file"
+                    accept={IMAGE_TYPES.join(",")}
+                    aria-invalid={!!errors.image}
+                    aria-describedby={describedBy("image", { hint: true, error: !!errors.image })}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (!file) return;
+                      readImage(file).then(showImage, (cause: Error) => showImage(null, cause.message));
+                    }}
+                    className="absolute inset-0 cursor-pointer opacity-0"
+                  />
+                </div>
+                <p id="image-hint" className="mt-1.5 text-sm text-muted tabular-nums">
+                  {picked
+                    ? `${picked.file.name}, ${picked.width} × ${picked.height} px. Choose again to replace it.`
+                    : "PNG, JPEG or WebP, up to 10 MB. The file is stored unchanged."}
+                </p>
+                {errors.image && (
+                  <p id="image-error" role="alert" className="mt-1.5 text-sm text-danger">
+                    {errors.image}
+                  </p>
+                )}
+              </div>
+              <Field id="title" label="Title" optional>
+                <input id="title" name="title" maxLength={200} className={inputClass} />
+              </Field>
+              <Field
+                id="description"
+                label="Description"
+                hint="Medium, size, series, or anything the image does not show."
+                optional
+              >
+                <textarea
+                  id="description"
+                  name="description"
+                  rows={3}
+                  maxLength={4000}
+                  aria-describedby="description-hint"
+                  className={inputClass}
+                />
+              </Field>
+            </>
+          )}
+        </div>
+
+        <div className="space-y-8">
+          <fieldset>
+            <legend className="text-sm font-medium">What should the discussion work toward?</legend>
+            <div className="mt-2 border-t border-ink">
+              {(Object.keys(OBJECTIVES) as Objective[]).map((id, index) => {
+                const { label, summary, agents } = OBJECTIVES[id];
+                return (
+                  <label
+                    key={id}
+                    className="grid grid-cols-[auto_1fr] gap-x-4 border-b border-line px-1 py-4 has-checked:bg-surface"
+                  >
+                    <input
+                      type="radio"
+                      name="objective"
+                      value={id}
+                      defaultChecked={index === 0}
+                      className="mt-1 size-4 accent-accent"
+                    />
+                    <span>
+                      <span className="block font-medium">{label}</span>
+                      <span className="block text-sm text-muted">{summary}</span>
+                      <span className="mt-1 block text-sm text-muted">
+                        Usually calls {new Intl.ListFormat("en").format(agents.map((a) => AGENTS[a].name))}.
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          <Field
+            id="intention"
+            label="Your intention"
+            hint="What should someone feel or understand? The agents read the work against this."
+            error={errors.intention}
+          >
+            <textarea
+              id="intention"
+              name="intention"
+              rows={3}
+              maxLength={2000}
+              aria-invalid={!!errors.intention}
+              aria-describedby={describedBy("intention", { hint: true, error: !!errors.intention })}
+              className={inputClass}
+            />
+          </Field>
+          <Field
+            id="desired_outcome"
+            label="Desired outcome"
+            hint="For example: finish it for a group show, or sell a small print run."
+            error={errors.desired_outcome}
+          >
+            <textarea
+              id="desired_outcome"
+              name="desired_outcome"
+              rows={2}
+              maxLength={2000}
+              aria-invalid={!!errors.desired_outcome}
+              aria-describedby={describedBy("desired_outcome", {
+                hint: true,
+                error: !!errors.desired_outcome,
+              })}
+              className={inputClass}
+            />
+          </Field>
+
+          <Limitation ids={["approval"]} />
+          {error && <Notice tone="error">Your session was not started. {error}</Notice>}
+          <button type="submit" disabled={pending} className={buttonClass()}>
+            {pending ? "Saving your artwork" : "Open the discussion"}
+          </button>
+        </div>
+      </div>
+    </form>
+  );
+}
