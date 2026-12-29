@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Limitation } from "@/components/limitation";
-import { Field, Notice, buttonClass, inputClass } from "@/components/ui";
+import { Field, Notice, buttonClass, describedBy, inputClass } from "@/components/ui";
 import { sha256Hex } from "@/lib/domain/fingerprint";
 import type { Artwork, ArtworkHash, Certificate, NftAsset } from "@/lib/domain/types";
 import { formatTime } from "@/lib/format";
@@ -26,9 +26,10 @@ const replaceable = (record: { tx_ref: string | null; simulated: boolean }) =>
   !record.tx_ref || (record.simulated && web3Service.mode === "live");
 
 export function Verification({ artwork, hash, certificate, nft, approvedDescription }: Props) {
+  const titleId = useId();
   return (
-    <section aria-labelledby="verification" className="min-w-0">
-      <h2 id="verification" className="text-3xl font-medium tracking-tight">
+    <section aria-labelledby={titleId} className="min-w-0">
+      <h2 id={titleId} className="text-3xl font-medium tracking-tight">
         Verification
       </h2>
       <p className="mt-2 max-w-prose text-muted">
@@ -102,15 +103,16 @@ function Fingerprint({ artwork, hash }: { artwork: Artwork; hash?: ArtworkHash }
 }
 
 function CompareFile({ expected }: { expected: string }) {
+  const inputId = useId();
   const [result, setResult] = useState<{ name: string; same: boolean } | null>(null);
   const { error, run } = useAction();
   return (
     <div>
-      <label htmlFor="compare" className="block text-sm font-medium">
+      <label htmlFor={inputId} className="block text-sm font-medium">
         Check another file against this fingerprint
       </label>
       <input
-        id="compare"
+        id={inputId}
         type="file"
         onChange={(event) => {
           const file = event.target.files?.[0];
@@ -138,6 +140,7 @@ function CompareFile({ expected }: { expected: string }) {
 
 function CertificateStep({ artwork, hash, certificate }: Omit<Props, "nft" | "approvedDescription">) {
   const { studio, user, wallet } = useStudio();
+  const nameId = useId();
   const { pending, error, run } = useAction();
 
   if (certificate) {
@@ -167,18 +170,18 @@ function CertificateStep({ artwork, hash, certificate }: Omit<Props, "nft" | "ap
   return (
     <form onSubmit={issue} className="space-y-4">
       <Field
-        id="artist_name"
+        id={nameId}
         label="Artist name on the certificate"
         hint="A certificate cannot be changed after it is issued."
       >
         <input
-          id="artist_name"
+          id={nameId}
           name="artist_name"
           required
           pattern=".*\S.*"
           maxLength={120}
           defaultValue={user.name}
-          aria-describedby="artist_name-hint"
+          aria-describedby={describedBy(nameId, { hint: true })}
           className={inputClass}
         />
       </Field>

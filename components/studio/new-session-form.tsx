@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { Limitation } from "@/components/limitation";
 import { Field, Notice, buttonClass, describedBy, inputClass } from "@/components/ui";
 import { AGENTS, OBJECTIVES } from "@/lib/domain/agents";
@@ -45,6 +45,7 @@ function SessionForm({ existing }: { existing: Artwork | null }) {
   const router = useRouter();
   const { studio } = useStudio();
   const { pending, error, run } = useAction();
+  const uid = useId();
   const [picked, setPicked] = useState<Picked | null>(null);
   const [errors, setErrors] = useState<Errors>({});
   // Kept so a retry after a failed second step does not add the artwork twice.
@@ -71,7 +72,7 @@ function SessionForm({ existing }: { existing: Artwork | null }) {
     setErrors(found);
     const first = Object.entries(found).find(([, message]) => message)?.[0];
     if (first) {
-      form.querySelector<HTMLElement>(`#${first}`)?.focus();
+      (form.elements.namedItem(first) as HTMLElement | null)?.focus();
       return;
     }
 
@@ -99,8 +100,8 @@ function SessionForm({ existing }: { existing: Artwork | null }) {
     <form
       onSubmit={submit}
       onInput={(event) => {
-        const { id } = event.target as HTMLElement;
-        if (id !== "image") setErrors((old) => ({ ...old, [id]: undefined }));
+        const { name } = event.target as HTMLInputElement;
+        if (name !== "image") setErrors((old) => ({ ...old, [name]: undefined }));
       }}
       noValidate
     >
@@ -120,7 +121,7 @@ function SessionForm({ existing }: { existing: Artwork | null }) {
           ) : (
             <>
               <div>
-                <label htmlFor="image" className="block text-sm font-medium">
+                <label htmlFor={`${uid}-image`} className="block text-sm font-medium">
                   Artwork image
                 </label>
                 <div className="relative mt-1.5 flex min-h-72 items-center justify-center border border-control bg-sunk p-6 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
@@ -139,11 +140,12 @@ function SessionForm({ existing }: { existing: Artwork | null }) {
                   )}
                   {/* The input covers the frame, so the browser handles click, keyboard and drop. */}
                   <input
-                    id="image"
+                    id={`${uid}-image`}
+                    name="image"
                     type="file"
                     accept={IMAGE_TYPES.join(",")}
                     aria-invalid={!!errors.image}
-                    aria-describedby={describedBy("image", { hint: true, error: !!errors.image })}
+                    aria-describedby={describedBy(`${uid}-image`, { hint: true, error: !!errors.image })}
                     onChange={(event) => {
                       const file = event.target.files?.[0];
                       if (!file) return;
@@ -152,32 +154,32 @@ function SessionForm({ existing }: { existing: Artwork | null }) {
                     className="absolute inset-0 cursor-pointer opacity-0"
                   />
                 </div>
-                <p id="image-hint" className="mt-1.5 text-sm text-muted tabular-nums">
+                <p id={`${uid}-image-hint`} className="mt-1.5 text-sm text-muted tabular-nums">
                   {picked
                     ? `${picked.file.name}, ${picked.width} × ${picked.height} px. Choose again to replace it.`
                     : "PNG, JPEG or WebP, up to 10 MB. The file is stored unchanged."}
                 </p>
                 {errors.image && (
-                  <p id="image-error" role="alert" className="mt-1.5 text-sm text-danger">
+                  <p id={`${uid}-image-error`} role="alert" className="mt-1.5 text-sm text-danger">
                     {errors.image}
                   </p>
                 )}
               </div>
-              <Field id="title" label="Title" optional>
-                <input id="title" name="title" maxLength={200} className={inputClass} />
+              <Field id={`${uid}-title`} label="Title" optional>
+                <input id={`${uid}-title`} name="title" maxLength={200} className={inputClass} />
               </Field>
               <Field
-                id="description"
+                id={`${uid}-description`}
                 label="Description"
                 hint="Medium, size, series, or anything the image does not show."
                 optional
               >
                 <textarea
-                  id="description"
+                  id={`${uid}-description`}
                   name="description"
                   rows={3}
                   maxLength={4000}
-                  aria-describedby="description-hint"
+                  aria-describedby={describedBy(`${uid}-description`, { hint: true })}
                   className={inputClass}
                 />
               </Field>
@@ -217,34 +219,34 @@ function SessionForm({ existing }: { existing: Artwork | null }) {
           </fieldset>
 
           <Field
-            id="intention"
+            id={`${uid}-intention`}
             label="Your intention"
             hint="What should someone feel or understand? The agents read the work against this."
             error={errors.intention}
           >
             <textarea
-              id="intention"
+              id={`${uid}-intention`}
               name="intention"
               rows={3}
               maxLength={2000}
               aria-invalid={!!errors.intention}
-              aria-describedby={describedBy("intention", { hint: true, error: !!errors.intention })}
+              aria-describedby={describedBy(`${uid}-intention`, { hint: true, error: !!errors.intention })}
               className={inputClass}
             />
           </Field>
           <Field
-            id="desired_outcome"
+            id={`${uid}-desired_outcome`}
             label="Desired outcome"
             hint="For example: finish it for a group show, or sell a small print run."
             error={errors.desired_outcome}
           >
             <textarea
-              id="desired_outcome"
+              id={`${uid}-desired_outcome`}
               name="desired_outcome"
               rows={2}
               maxLength={2000}
               aria-invalid={!!errors.desired_outcome}
-              aria-describedby={describedBy("desired_outcome", {
+              aria-describedby={describedBy(`${uid}-desired_outcome`, {
                 hint: true,
                 error: !!errors.desired_outcome,
               })}

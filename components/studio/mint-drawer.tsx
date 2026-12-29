@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { Limitation } from "@/components/limitation";
-import { Field, Notice, buttonClass, inputClass } from "@/components/ui";
+import { Field, Notice, buttonClass, describedBy, inputClass } from "@/components/ui";
 import type { Artwork, ArtworkHash } from "@/lib/domain/types";
 import { artworkTitle } from "@/lib/format";
 import { web3Service } from "@/lib/web3";
@@ -43,7 +43,7 @@ export function MintDrawer(props: Props) {
       </button>
       <dialog
         ref={dialog}
-        aria-labelledby="mint-title"
+        aria-label="Prepare an NFT"
         onClose={() => setOpen(false)}
         className="m-0 ml-auto h-dvh max-h-none w-full max-w-xl overflow-y-auto border-l border-line bg-bg p-6 text-ink backdrop:bg-[#161615]/60 sm:p-8"
       >
@@ -55,6 +55,7 @@ export function MintDrawer(props: Props) {
 
 export function MintForm({ artwork, hash, approvedDescription, close }: Props & { close: () => void }) {
   const { studio, wallet } = useStudio();
+  const uid = useId();
   const { pending, error, run } = useAction();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -77,7 +78,7 @@ export function MintForm({ artwork, hash, approvedDescription, close }: Props & 
   return (
     <form onSubmit={submit} className="space-y-7">
       <div className="flex items-start justify-between gap-4">
-        <h2 id="mint-title" className="text-2xl font-medium tracking-tight">
+        <h2 className="text-2xl font-medium tracking-tight">
           Prepare an NFT
         </h2>
         <button type="button" onClick={close} className={buttonClass("quiet")}>
@@ -87,9 +88,9 @@ export function MintForm({ artwork, hash, approvedDescription, close }: Props & 
       <WalletStatus />
 
       <div className="space-y-5 border-t border-line pt-6">
-        <Field id="nft_name" label="Name">
+        <Field id={`${uid}-nft_name`} label="Name">
           <input
-            id="nft_name"
+            id={`${uid}-nft_name`}
             name="nft_name"
             required
             maxLength={200}
@@ -98,30 +99,30 @@ export function MintForm({ artwork, hash, approvedDescription, close }: Props & 
           />
         </Field>
         <Field
-          id="nft_description"
+          id={`${uid}-nft_description`}
           label="Description"
           hint={
             approvedDescription ? "Filled in with the product description you approved." : undefined
           }
         >
           <textarea
-            id="nft_description"
+            id={`${uid}-nft_description`}
             name="nft_description"
             required
             rows={4}
             maxLength={4000}
             defaultValue={approvedDescription ?? artwork.description ?? ""}
-            aria-describedby={approvedDescription ? "nft_description-hint" : undefined}
+            aria-describedby={describedBy(`${uid}-nft_description`, { hint: !!approvedDescription })}
             className={inputClass}
           />
         </Field>
-        <Field id="nft_license" label="License" hint="This is what a buyer is allowed to do.">
+        <Field id={`${uid}-nft_license`} label="License" hint="This is what a buyer is allowed to do.">
           <select
-            id="nft_license"
+            id={`${uid}-nft_license`}
             name="nft_license"
             required
             defaultValue=""
-            aria-describedby="nft_license-hint"
+            aria-describedby={describedBy(`${uid}-nft_license`, { hint: true })}
             className={inputClass}
           >
             <option value="" disabled>

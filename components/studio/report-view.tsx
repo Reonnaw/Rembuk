@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Limitation } from "@/components/limitation";
 import { Notice, buttonClass } from "@/components/ui";
 import { AGENTS, OBJECTIVES } from "@/lib/domain/agents";
@@ -54,6 +54,7 @@ export function ReportDocument({
   /** At least one, oldest version first. */
   reports: Report[];
 }) {
+  const versionId = useId();
   const [chosen, setChosen] = useState<number | null>(null);
   const room = `/studio/discussions/${discussion.id}`;
   const latest = reports[reports.length - 1];
@@ -83,7 +84,7 @@ export function ReportDocument({
               {REPORT_SECTIONS.map(({ key, title }, index) => (
                 <li key={key} className="border-b border-line">
                   <a
-                    href={`#${key}`}
+                    href={`#${report.id}-${key}`}
                     className="flex min-h-11 items-center gap-3 hover:underline lg:min-h-9"
                   >
                     <span className="w-3 text-muted tabular-nums">{index + 1}</span>
@@ -98,11 +99,11 @@ export function ReportDocument({
           </p>
           {reports.length > 1 && (
             <div>
-              <label htmlFor="version" className="block text-muted">
+              <label htmlFor={versionId} className="block text-muted">
                 Version
               </label>
               <select
-                id="version"
+                id={versionId}
                 value={report.version}
                 onChange={(event) => setChosen(Number(event.target.value))}
                 className="mt-1 min-h-11 w-full border border-control bg-surface px-2"
@@ -179,10 +180,11 @@ function Section({
     coveredBy.map((agent) => AGENTS[agent].name),
   );
   const isMarket = section.key === "market_insights";
+  const id = `${report.id}-${section.key}`;
 
   return (
-    <section id={section.key} aria-labelledby={`${section.key}-title`} className="scroll-mt-6">
-      <h2 id={`${section.key}-title`} className="flex gap-3 text-xl font-medium">
+    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-6">
+      <h2 id={`${id}-title`} className="flex gap-3 text-xl font-medium">
         <span className="text-muted tabular-nums">{number}</span>
         {title}
       </h2>

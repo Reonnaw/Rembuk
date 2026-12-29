@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useId } from "react";
 import { buttonClass } from "@/components/ui";
 import { OBJECTIVES } from "@/lib/domain/agents";
 import { approvedProductDescription } from "@/lib/domain/workflow";
@@ -13,6 +14,7 @@ import { Verification } from "./verification";
 export function ArtworkRecord({ id }: { id: string }) {
   const { studio } = useStudio();
   const { store } = studio;
+  const titleId = useId();
   const { data, error, retry } = useLoad(`artwork:${id}`, async () => {
     const artwork = await store.get("artworks", id);
     if (!artwork) throw new Error("It does not exist, or it belongs to another account.");
@@ -47,8 +49,8 @@ export function ArtworkRecord({ id }: { id: string }) {
         {artwork.description && (
           <p className="max-w-prose break-words whitespace-pre-line">{artwork.description}</p>
         )}
-        <section aria-labelledby="discussions">
-          <h2 id="discussions" className="font-medium">
+        <section aria-labelledby={titleId}>
+          <h2 id={titleId} className="font-medium">
             Discussions
           </h2>
           {discussions.length > 0 && (

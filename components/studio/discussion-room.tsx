@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useEffectEvent, useState, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useId, useState, type FormEvent } from "react";
 import { AgentMark, authorName } from "@/components/agent-mark";
 import { Limitation } from "@/components/limitation";
 import { Notice, buttonClass, inputClass } from "@/components/ui";
@@ -207,6 +207,7 @@ function YourTurn({
   const { studio } = useStudio();
   const sending = useAction();
   const writing = useAction();
+  const noteId = useId();
   const [body, setBody] = useState("");
   const [asked, setAsked] = useState<AgentId[]>([]);
   const busy = sending.pending || writing.pending;
@@ -225,11 +226,11 @@ function YourTurn({
     <div className="mt-10 space-y-8 border-t border-ink pt-6">
       <form onSubmit={send} className="space-y-4">
         <div>
-          <label htmlFor="note" className="block font-medium">
+          <label htmlFor={noteId} className="block font-medium">
             Correct them, add context, or ask something
           </label>
           <textarea
-            id="note"
+            id={noteId}
             rows={3}
             maxLength={2000}
             value={body}

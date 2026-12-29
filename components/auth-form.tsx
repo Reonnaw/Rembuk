@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useActionState } from "react";
+import { useActionState, useId } from "react";
 import { enterDemo, register, signIn, type AuthState } from "@/app/(auth)/actions";
 import { Field, Notice, buttonClass, describedBy, inputClass } from "@/components/ui";
 import { isDemoAccount } from "@/lib/env";
@@ -14,6 +14,7 @@ const COPY = {
 
 export function AuthForm({ mode }: { mode: keyof typeof COPY }) {
   const copy = COPY[mode];
+  const uid = useId();
   const params = useSearchParams();
   const next = params.get("next") ?? "";
   const [state, submit, pending] = useActionState<AuthState, FormData>(
@@ -49,46 +50,46 @@ export function AuthForm({ mode }: { mode: keyof typeof COPY }) {
       <input type="hidden" name="next" value={next} />
 
       {showName && (
-        <Field id="name" label="Artist name" hint="Shown on your certificates." error={errors.name}>
+        <Field id={`${uid}-name`} label="Artist name" hint="Shown on your certificates." error={errors.name}>
           <input
-            id="name"
+            id={`${uid}-name`}
             name="name"
             autoComplete="name"
             maxLength={80}
             defaultValue={values?.name}
             aria-invalid={!!errors.name}
-            aria-describedby={describedBy("name", { hint: true, error: !!errors.name })}
+            aria-describedby={describedBy(`${uid}-name`, { hint: true, error: !!errors.name })}
             className={inputClass}
           />
         </Field>
       )}
       {!isDemoAccount && (
         <>
-          <Field id="email" label="Email" error={errors.email}>
+          <Field id={`${uid}-email`} label="Email" error={errors.email}>
             <input
-              id="email"
+              id={`${uid}-email`}
               name="email"
               type="email"
               autoComplete="email"
               defaultValue={values?.email}
               aria-invalid={!!errors.email}
-              aria-describedby={describedBy("email", { error: !!errors.email })}
+              aria-describedby={describedBy(`${uid}-email`, { error: !!errors.email })}
               className={inputClass}
             />
           </Field>
           <Field
-            id="password"
+            id={`${uid}-password`}
             label="Password"
             hint={mode === "register" ? "At least 8 characters." : undefined}
             error={errors.password}
           >
             <input
-              id="password"
+              id={`${uid}-password`}
               name="password"
               type="password"
               autoComplete={mode === "register" ? "new-password" : "current-password"}
               aria-invalid={!!errors.password}
-              aria-describedby={describedBy("password", {
+              aria-describedby={describedBy(`${uid}-password`, {
                 hint: mode === "register",
                 error: !!errors.password,
               })}
