@@ -101,6 +101,16 @@
     translate: 0 8px;
   }
 }
+@keyframes wave {
+  50% {
+    rotate: 14deg;
+  }
+}
+@keyframes talk {
+  50% {
+    scale: 1 0.35;
+  }
+}
 @keyframes drawer {
   from {
     translate: 100% 0;
@@ -132,6 +142,26 @@
   .pop {
     animation: pop 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
     transform-origin: bottom;
+  }
+
+  .limb {
+    transition:
+      d 0.45s cubic-bezier(0.3, 0.8, 0.3, 1),
+      transform 0.45s cubic-bezier(0.3, 0.8, 0.3, 1);
+  }
+  .lift {
+    transition: translate 0.3s;
+  }
+  .lift[data-lifted] {
+    translate: 0 -4px;
+  }
+  .wave {
+    animation: wave 0.7s ease-in-out 0.4s 3;
+  }
+  .talk {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: talk 0.32s ease-in-out 6;
   }
 
   dialog[open] {
