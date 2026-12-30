@@ -17,6 +17,8 @@
   --rana: #8c4a5a;
   --nara: #8a6a2f;
   --kavi: #4a5d4e;
+  /* Fills only. Text in Nara's color uses --nara. */
+  --nara-bright: #c08a2c;
 }
 
 [data-theme="dark"] {
@@ -36,6 +38,7 @@
   --rana: #d69baa;
   --nara: #d0af72;
   --kavi: #a3b8a7;
+  --nara-bright: #d0af72;
 }
 
 @theme inline {
@@ -116,6 +119,12 @@
     translate: 100% 0;
   }
 }
+@keyframes bloom {
+  from {
+    scale: 0;
+    rotate: -90deg;
+  }
+}
 
 @layer components {
   .rise,
@@ -162,6 +171,13 @@
     transform-box: fill-box;
     transform-origin: center;
     animation: talk 0.32s ease-in-out 6;
+  }
+
+  .petals {
+    transform-origin: 16px 13.5px;
+  }
+  .logo:hover .petals {
+    animation: bloom 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
   }
 
   dialog[open] {

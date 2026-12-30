@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    .frame { fill: #161614 } .inside { fill: #fff }
+    @media (prefers-color-scheme: dark) { .frame { fill: #efece6 } }
+  </style>
+  <path class="frame" d="M1.5 1.5H30.5V25.5H15.5L7.5 31.5V25.5H1.5Z"/>
+  <path class="inside" d="M5 5H27V22H5Z"/>
+  <g transform="translate(16 13.5)">
+    <ellipse cx="5" rx="4.7" ry="2.75" transform="rotate(225)" fill="#37708e"/>
+    <ellipse cx="5" rx="4.7" ry="2.75" transform="rotate(315)" fill="#8e495b"/>
+    <ellipse cx="5" rx="4.7" ry="2.75" transform="rotate(45)" fill="#c08a2c"/>
+    <ellipse cx="5" rx="4.7" ry="2.75" transform="rotate(135)" fill="#4a614d"/>
+  </g>
+</svg>

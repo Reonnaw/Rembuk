@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { signOut } from "@/app/(auth)/actions";
 import { StudioProvider } from "@/components/studio/provider";
+import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getSessionUser } from "@/lib/auth";
 import { apiUrl, isDemoAccount } from "@/lib/env";
@@ -30,8 +31,8 @@ async function SignedIn({ children }: { children: ReactNode }) {
     <StudioProvider key={user.id} user={user}>
       <header className="no-print border-b border-line">
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-6 px-5 py-1 sm:px-8">
-          <Link href="/" className="inline-flex min-h-11 items-center font-semibold tracking-tight">
-            REMBUK
+          <Link href="/" className="inline-flex min-h-11 items-center">
+            <Logo />
           </Link>
           <nav aria-label="Studio" className="flex gap-5">
             <Link href="/studio" className={navLink}>
