@@ -2,12 +2,11 @@ import type { AgentId, Objective } from "./types";
 
 export const AGENTS: Record<
   AgentId,
-  { name: string; role: string; asks: string; about: string; hello: string }
+  { name: string; role: string; about: string; hello: string }
 > = {
   lumi: {
     name: "Lumi",
     role: "Visual Analyst",
-    asks: "What is in the frame, where does the eye go first, and how is the weight balanced?",
     about:
       "Blunt fringe, round glasses, and an empty frame she holds up to check a composition. Leans in before she speaks.",
     hello: "Hi, I'm Lumi. I look at what is in the frame.",
@@ -15,7 +14,6 @@ export const AGENTS: Record<
   rana: {
     name: "Rana",
     role: "Art & Aesthetic Critic",
-    asks: "What do the color, style and handling do, and do they serve what you meant?",
     about:
       "A maroon hijab, one raised eyebrow, and a fan of color swatches. The first to disagree, and warm about it.",
     hello: "Hi, I'm Rana. I ask whether it says what you meant.",
@@ -23,7 +21,6 @@ export const AGENTS: Record<
   nara: {
     name: "Nara",
     role: "Market Intelligence Analyst",
-    asks: "Who buys work like this, and which part of that answer is sourced and which is a guess?",
     about:
       "Curls, a pencil behind the ear, a clipboard. Solid bars have a source. The dashed bar is still a guess.",
     hello: "Hi, I'm Nara. I look for who might want it.",
@@ -31,7 +28,6 @@ export const AGENTS: Record<
   kavi: {
     name: "Kavi",
     role: "Creative Business Strategist",
-    asks: "How should this be positioned, described and offered?",
     about:
       "Friday batik in a kawung pattern, short beard, price tag in hand. Waits, listens, then turns it into a plan.",
     hello: "Hi, I'm Kavi. I turn the discussion into a plan.",
