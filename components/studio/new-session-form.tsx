@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useId, useRef, useState, type FormEvent } from "react";
+import { AgentMark } from "@/components/agent-mark";
 import { Limitation } from "@/components/limitation";
 import { Field, Notice, buttonClass, describedBy, inputClass } from "@/components/ui";
 import { AGENTS, OBJECTIVES } from "@/lib/domain/agents";
@@ -32,16 +33,27 @@ async function readImage(file: File): Promise<Picked> {
 }
 
 export function NewSessionForm() {
-  const artworkId = useSearchParams().get("artwork");
+  const params = useSearchParams();
+  const artworkId = params.get("artwork");
   const { studio } = useStudio();
   const { data, error, retry } = useLoad(`new:${artworkId}`, async () => ({
     artwork: artworkId ? await studio.store.get("artworks", artworkId) : null,
   }));
   if (!data) return <LoadState what="the form" error={error} retry={retry} />;
-  return <SessionForm key={artworkId} existing={data.artwork} />;
+  return <SessionForm key={artworkId} existing={data.artwork} objective={params.get("objective")} />;
 }
 
-function SessionForm({ existing }: { existing: Artwork | null }) {
+const OBJECTIVE_IDS = Object.keys(OBJECTIVES) as Objective[];
+
+function SessionForm({
+  existing,
+  objective,
+}: {
+  existing: Artwork | null;
+  /** Taken from the URL, so it can be anything. */
+  objective: string | null;
+}) {
+  const preset = OBJECTIVE_IDS.find((id) => id === objective) ?? OBJECTIVE_IDS[0];
   const router = useRouter();
   const { studio } = useStudio();
   const { pending, error, run } = useAction();
@@ -130,7 +142,7 @@ function SessionForm({ existing }: { existing: Artwork | null }) {
                     <img
                       src={picked.url}
                       alt="Preview of the file you chose"
-                      className="max-h-96 max-w-full object-contain"
+                      className="pop max-h-96 max-w-full object-contain"
                     />
                   ) : (
                     <p className="text-center text-sm">
@@ -188,21 +200,22 @@ function SessionForm({ existing }: { existing: Artwork | null }) {
         </div>
 
         <div className="space-y-8">
-          <fieldset>
+          {/* The key applies a new choice from the dashboard without clearing what was typed below. */}
+          <fieldset key={preset}>
             <legend className="text-sm font-medium">What should the discussion work toward?</legend>
             <div className="mt-2 border-t border-ink">
-              {(Object.keys(OBJECTIVES) as Objective[]).map((id, index) => {
+              {OBJECTIVE_IDS.map((id) => {
                 const { label, summary, agents } = OBJECTIVES[id];
                 return (
                   <label
                     key={id}
-                    className="grid grid-cols-[auto_1fr] gap-x-4 border-b border-line px-1 py-4 has-checked:bg-surface"
+                    className="group grid grid-cols-[auto_1fr_auto] gap-x-4 border-b border-line px-1 py-4 transition-colors hover:bg-surface has-checked:bg-surface"
                   >
                     <input
                       type="radio"
                       name="objective"
                       value={id}
-                      defaultChecked={index === 0}
+                      defaultChecked={id === preset}
                       className="mt-1 size-4 accent-accent"
                     />
                     <span>
@@ -211,6 +224,11 @@ function SessionForm({ existing }: { existing: Artwork | null }) {
                       <span className="mt-1 block text-sm text-muted">
                         Usually calls {new Intl.ListFormat("en").format(agents.map((a) => AGENTS[a].name))}.
                       </span>
+                    </span>
+                    <span className="flex max-w-19 flex-wrap content-start justify-end gap-1 opacity-60 transition-opacity group-has-checked:opacity-100 group-hover:opacity-100 sm:max-w-none">
+                      {agents.map((agent) => (
+                        <AgentMark key={agent} agent={agent} />
+                      ))}
                     </span>
                   </label>
                 );

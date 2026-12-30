@@ -36,7 +36,7 @@ async function SignedIn({ children }: { children: ReactNode }) {
           </Link>
           <nav aria-label="Studio" className="flex gap-5">
             <Link href="/studio" className={navLink}>
-              Catalogue
+              Your artworks
             </Link>
             <Link href="/studio/new" className={navLink}>
               New session
@@ -54,8 +54,8 @@ async function SignedIn({ children }: { children: ReactNode }) {
         </div>
       </header>
       {demoNotes.length > 0 && (
-        <p className="no-print bg-sunk px-5 py-2 text-sm text-muted sm:px-8">
-          <span className="mx-auto block max-w-7xl">
+        <p className="no-print bg-sunk py-2 text-sm text-muted">
+          <span className="mx-auto block max-w-7xl px-5 sm:px-8">
             <strong className="font-medium text-ink">Demo mode.</strong> {demoNotes.join(" ")}
           </span>
         </p>
