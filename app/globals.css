@@ -85,15 +85,74 @@
   label:has(input:not(:disabled)) {
     cursor: pointer;
   }
+}
 
-  @media (prefers-reduced-motion: reduce) {
-    * {
-      transition-duration: 0s !important;
+/* Things arrive from just below: pages when they open, messages when they are said. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    scale: 0.94;
+    translate: 0 8px;
+  }
+}
+@keyframes drawer {
+  from {
+    translate: 100% 0;
+  }
+}
+
+@layer components {
+  .rise,
+  .page > * {
+    animation: rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+    animation-delay: calc(var(--i, 0) * 90ms);
+  }
+  .page > :nth-child(2) {
+    --i: 1;
+  }
+  .page > :nth-child(n + 3) {
+    --i: 2;
+  }
+
+  /* Follows the scroll position. Browsers without support show the content right away. */
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry calc(var(--i, 0) * 40px) entry min(100%, 200px + var(--i, 0) * 40px);
     }
+  }
+
+  .pop {
+    animation: pop 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+    transform-origin: bottom;
+  }
+
+  dialog[open] {
+    animation: drawer 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition-duration: 0s !important;
   }
 }
 
 @media print {
+  * {
+    animation: none !important;
+  }
+
   .no-print {
     display: none !important;
   }

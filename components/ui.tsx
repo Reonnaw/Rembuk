@@ -9,7 +9,7 @@ const BUTTON = {
 export function buttonClass(variant: keyof typeof BUTTON = "primary") {
   return `inline-flex min-h-11 items-center justify-center rounded-control ${
     variant === "quiet" ? "" : "px-4"
-  } text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${BUTTON[variant]}`;
+  } text-sm font-medium transition active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55 ${BUTTON[variant]}`;
 }
 
 export const inputClass =
