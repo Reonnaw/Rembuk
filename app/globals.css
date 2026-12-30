@@ -19,6 +19,9 @@
   --kavi: #4a5d4e;
   /* Fills only. Text in Nara's color uses --nara. */
   --nara-bright: #c08a2c;
+  --wall: #e6e4d8;
+  --floor: #d4cec0;
+  --stage: var(--bg);
 }
 
 [data-theme="dark"] {
@@ -39,6 +42,10 @@
   --nara: #d0af72;
   --kavi: #a3b8a7;
   --nara-bright: #d0af72;
+  /* Light enough for dark hair and trousers to stand out. */
+  --wall: #5b5a52;
+  --floor: #45443d;
+  --stage: var(--wall);
 }
 
 @theme inline {
@@ -59,6 +66,8 @@
   --color-rana: var(--rana);
   --color-nara: var(--nara);
   --color-kavi: var(--kavi);
+  --color-wall: var(--wall);
+  --color-stage: var(--stage);
 
   --font-sans: var(--font-franklin), "Franklin Gothic Medium", Arial, sans-serif;
   --font-mono: var(--font-plex-mono), Consolas, monospace;
@@ -114,6 +123,12 @@
     scale: 1 0.35;
   }
 }
+@keyframes dot {
+  40% {
+    opacity: 1;
+    translate: 0 -3px;
+  }
+}
 @keyframes drawer {
   from {
     translate: 100% 0;
@@ -153,6 +168,10 @@
     transform-origin: bottom;
   }
 
+  .room {
+    background: linear-gradient(to top, var(--floor) 4.3rem, var(--wall) 4.3rem);
+  }
+
   .limb {
     transition:
       d 0.45s cubic-bezier(0.3, 0.8, 0.3, 1),
@@ -171,6 +190,21 @@
     transform-box: fill-box;
     transform-origin: center;
     animation: talk 0.32s ease-in-out 6;
+  }
+  /* Runs only while an agent is working. */
+  .dots span {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ink);
+    opacity: 0.3;
+    animation: dot 1.1s infinite;
+  }
+  .dots span:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .dots span:nth-child(3) {
+    animation-delay: 0.3s;
   }
 
   .petals {
