@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createScriptedAgentApi } from "@/lib/agents/scripted";
 import type { AgentApi } from "@/lib/agents/types";
-import type { Objective } from "@/lib/domain/types";
+import type { Language, Objective } from "@/lib/domain/types";
 import { createLocalStore, memoryKeyValue } from "@/lib/store/local";
 import { createStudio } from "@/lib/studio";
 import { simulatedWeb3Service } from "@/lib/web3/simulated";
@@ -10,7 +10,7 @@ const measure = async () => ({
   brightness: 30,
   contrast: 20,
   warmth: -8,
-  focus: "upper left",
+  focus: "upper left" as const,
   quietAreas: 5,
 });
 const scripted = createScriptedAgentApi({ measure, pauseMs: 0 });
@@ -18,6 +18,7 @@ const scripted = createScriptedAgentApi({ measure, pauseMs: 0 });
 async function setup({
   agents = scripted,
   objective = "artwork_evaluation" as Objective,
+  language = "en" as Language,
   serverHash = undefined as ((id: string) => Promise<string>) | undefined,
 } = {}) {
   vi.stubGlobal("FileReader", class {
@@ -48,6 +49,7 @@ async function setup({
     objective,
     intention: "Loneliness, not calm.",
     desired_outcome: "Sell prints.",
+    language,
   });
   return {
     studio,
@@ -109,6 +111,34 @@ describe("discussion", () => {
     await studio.requeue(id);
     await studio.run(id);
     expect(await authors()).toEqual(["lumi", "rana", "orchestrator"]);
+  });
+});
+
+describe("language of a discussion", () => {
+  const texts = async ({ studio, id }: Awaited<ReturnType<typeof setup>>) =>
+    (await studio.store.list("agent_messages", { discussion_id: id })).map((m) => m.body);
+
+  it("is stored at the start and used for every answer and the report", async () => {
+    const started = await setup({ language: "id" });
+    const { studio, id, discussion } = started;
+    expect((await discussion()).language).toBe("id");
+    await studio.run(id);
+    expect((await texts(started))[0]).toContain("kiri atas");
+    expect((await discussion()).plan_reason).toMatch(/^Evaluasi/);
+    const report = await studio.createReport(id);
+    expect(report.sections.find((s) => s.key === "strengths_weaknesses")!.lists[0].title).toBe(
+      "Kekuatan",
+    );
+    await studio.rediscuss(report, report.recommendations[0].id, "Kenapa?");
+    expect((await texts(started)).at(-1)).toMatch(/^Tentang rekomendasi ini/);
+  });
+
+  it("stays English for discussions saved before the choice existed", async () => {
+    const run = vi.fn(scripted.runDiscussion);
+    const { studio, id } = await setup({ agents: { ...scripted, runDiscussion: run } });
+    await studio.store.update("discussions", id, { language: undefined });
+    await studio.run(id);
+    expect(run.mock.calls[0][0].language).toBe("en");
   });
 });
 
@@ -181,7 +211,7 @@ describe("verification", () => {
   it("never puts a simulated wallet on a certificate", async () => {
     const { studio, artwork } = await setup();
     const hash = await studio.registerFingerprint(artwork);
-    const certificate = await studio.issueCertificate(artwork, hash, "Ayu", wallet);
+    const certificate = await studio.issueCertificate(artwork, hash, "Ayu", wallet, "en");
     expect(certificate).toMatchObject({ artwork_title: "Low Tide", wallet_address: null });
   });
 

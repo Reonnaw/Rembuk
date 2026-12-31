@@ -3,10 +3,13 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { AgentMark } from "@/components/agent-mark";
+import { useText } from "@/components/language";
 import { Limitation } from "@/components/limitation";
 import { Field, Notice, buttonClass, describedBy, inputClass } from "@/components/ui";
-import { AGENTS, OBJECTIVES } from "@/lib/domain/agents";
+import { OBJECTIVES } from "@/lib/domain/agents";
 import type { Artwork, Objective } from "@/lib/domain/types";
+import { AppError, errorText } from "@/lib/errors";
+import { agentNames } from "@/lib/i18n";
 import { IMAGE_TYPES, MAX_IMAGE_BYTES } from "@/lib/studio";
 import { ArtworkImage, WallLabel } from "./artwork";
 import { LoadState } from "./load-state";
@@ -19,13 +22,16 @@ interface Picked {
   height: number;
 }
 
-type Errors = Partial<Record<"image" | "intention" | "desired_outcome", string>>;
+/** Causes, not texts, so a shown error follows the language. */
+type Errors = Partial<Record<"image" | "intention" | "desired_outcome", unknown>>;
+
+const MISSING = "missing";
 
 async function readImage(file: File): Promise<Picked> {
-  if (!IMAGE_TYPES.includes(file.type)) throw new Error("Use a PNG, JPEG or WebP file.");
-  if (file.size > MAX_IMAGE_BYTES) throw new Error("This file is larger than 10 MB.");
+  if (!IMAGE_TYPES.includes(file.type)) throw new AppError((t) => t.fileType);
+  if (file.size > MAX_IMAGE_BYTES) throw new AppError((t) => t.fileSize);
   const bitmap = await createImageBitmap(file).catch(() => {
-    throw new Error("This file could not be opened as an image.");
+    throw new AppError((t) => t.fileUnreadable);
   });
   const { width, height } = bitmap;
   bitmap.close();
@@ -39,7 +45,7 @@ export function NewSessionForm() {
   const { data, error, retry } = useLoad(`new:${artworkId}`, async () => ({
     artwork: artworkId ? await studio.store.get("artworks", artworkId) : null,
   }));
-  if (!data) return <LoadState what="the form" error={error} retry={retry} />;
+  if (!data) return <LoadState what="form" error={error} retry={retry} />;
   return <SessionForm key={artworkId} existing={data.artwork} objective={params.get("objective")} />;
 }
 
@@ -56,33 +62,42 @@ function SessionForm({
   const preset = OBJECTIVE_IDS.find((id) => id === objective) ?? OBJECTIVE_IDS[0];
   const router = useRouter();
   const { studio } = useStudio();
+  const { t, language } = useText();
+  const text = t.session;
   const { pending, error, run } = useAction();
   const uid = useId();
   const [picked, setPicked] = useState<Picked | null>(null);
-  const [errors, setErrors] = useState<Errors>({});
+  const [causes, setCauses] = useState<Errors>({});
+  const show = (cause: unknown, missing: string) =>
+    cause === undefined ? undefined : cause === MISSING ? missing : errorText(cause, t);
+  const errors = {
+    image: show(causes.image, text.imageMissing),
+    intention: show(causes.intention, text.intentionMissing),
+    desired_outcome: show(causes.desired_outcome, text.outcomeMissing),
+  };
   // Kept so a retry after a failed second step does not add the artwork twice.
   const saved = useRef<Artwork | null>(null);
 
-  function showImage(next: Picked | null, message?: string) {
+  function showImage(next: Picked | null, cause?: unknown) {
     if (picked) URL.revokeObjectURL(picked.url);
     saved.current = null;
     setPicked(next);
-    setErrors((old) => ({ ...old, image: message }));
+    setCauses((old) => ({ ...old, image: cause }));
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const values = new FormData(form);
-    const text = (key: string) => String(values.get(key) ?? "").trim();
+    const read = (key: string) => String(values.get(key) ?? "").trim();
 
     const found: Errors = {
-      image: existing || picked ? undefined : (errors.image ?? "Add an image of the artwork."),
-      intention: text("intention") ? undefined : "Say what you meant. One sentence is enough.",
-      desired_outcome: text("desired_outcome") ? undefined : "Say what you want to come out of this.",
+      image: existing || picked ? undefined : (causes.image ?? MISSING),
+      intention: read("intention") ? undefined : MISSING,
+      desired_outcome: read("desired_outcome") ? undefined : MISSING,
     };
-    setErrors(found);
-    const first = Object.entries(found).find(([, message]) => message)?.[0];
+    setCauses(found);
+    const first = Object.entries(found).find(([, cause]) => cause)?.[0];
     if (first) {
       (form.elements.namedItem(first) as HTMLElement | null)?.focus();
       return;
@@ -93,13 +108,14 @@ function SessionForm({
         existing ??
         (await studio.addArtwork({
           ...picked!,
-          title: text("title"),
-          description: text("description"),
+          title: read("title"),
+          description: read("description"),
         }));
       const discussion = await studio.startSession(saved.current.id, {
-        objective: text("objective") as Objective,
-        intention: text("intention"),
-        desired_outcome: text("desired_outcome"),
+        objective: read("objective") as Objective,
+        intention: read("intention"),
+        desired_outcome: read("desired_outcome"),
+        language,
       });
       // The router keeps this page alive in the background, so clear it for the next session.
       form.reset();
@@ -113,12 +129,12 @@ function SessionForm({
       onSubmit={submit}
       onInput={(event) => {
         const { name } = event.target as HTMLInputElement;
-        if (name !== "image") setErrors((old) => ({ ...old, [name]: undefined }));
+        if (name !== "image") setCauses((old) => ({ ...old, [name]: undefined }));
       }}
       noValidate
     >
       <h1 className="text-3xl font-medium tracking-tight">
-        {existing ? "Start another discussion" : "Bring a piece to the room"}
+        {existing ? text.again : text.title}
       </h1>
 
       <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-16">
@@ -134,20 +150,20 @@ function SessionForm({
             <>
               <div>
                 <label htmlFor={`${uid}-image`} className="block text-sm font-medium">
-                  Artwork image
+                  {text.image}
                 </label>
                 <div className="relative mt-1.5 flex min-h-72 items-center justify-center border border-control bg-sunk p-6 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
                   {picked ? (
                     // eslint-disable-next-line @next/next/no-img-element -- local preview
                     <img
                       src={picked.url}
-                      alt="Preview of the file you chose"
+                      alt={text.preview}
                       className="pop max-h-96 max-w-full object-contain"
                     />
                   ) : (
                     <p className="text-center text-sm">
-                      <span className="font-medium underline underline-offset-4">Choose a file</span> or
-                      drop it here
+                      <span className="font-medium underline underline-offset-4">{text.choose}</span>{" "}
+                      {text.drop}
                     </p>
                   )}
                   {/* The input covers the frame, so the browser handles click, keyboard and drop. */}
@@ -161,15 +177,15 @@ function SessionForm({
                     onChange={(event) => {
                       const file = event.target.files?.[0];
                       if (!file) return;
-                      readImage(file).then(showImage, (cause: Error) => showImage(null, cause.message));
+                      readImage(file).then(showImage, (cause: unknown) => showImage(null, cause));
                     }}
                     className="absolute inset-0 cursor-pointer opacity-0"
                   />
                 </div>
                 <p id={`${uid}-image-hint`} className="mt-1.5 text-sm text-muted tabular-nums">
                   {picked
-                    ? `${picked.file.name}, ${picked.width} × ${picked.height} px. Choose again to replace it.`
-                    : "PNG, JPEG or WebP, up to 10 MB. The file is stored unchanged."}
+                    ? `${picked.file.name}, ${picked.width} × ${picked.height} px. ${text.replace}`
+                    : text.formats}
                 </p>
                 {errors.image && (
                   <p id={`${uid}-image-error`} role="alert" className="mt-1.5 text-sm text-danger">
@@ -177,13 +193,13 @@ function SessionForm({
                   </p>
                 )}
               </div>
-              <Field id={`${uid}-title`} label="Title" optional>
+              <Field id={`${uid}-title`} label={text.name} optional>
                 <input id={`${uid}-title`} name="title" maxLength={200} className={inputClass} />
               </Field>
               <Field
                 id={`${uid}-description`}
-                label="Description"
-                hint="Medium, size, series, or anything the image does not show."
+                label={text.description}
+                hint={text.descriptionHint}
                 optional
               >
                 <textarea
@@ -202,10 +218,11 @@ function SessionForm({
         <div className="space-y-8">
           {/* The key applies a new choice from the dashboard without clearing what was typed below. */}
           <fieldset key={preset}>
-            <legend className="text-sm font-medium">What should the discussion work toward?</legend>
+            <legend className="text-sm font-medium">{text.objective}</legend>
             <div className="mt-2 border-t border-ink">
               {OBJECTIVE_IDS.map((id) => {
-                const { label, summary, agents } = OBJECTIVES[id];
+                const { label, summary } = t.objectives[id];
+                const { agents } = OBJECTIVES[id];
                 return (
                   <label
                     key={id}
@@ -222,7 +239,7 @@ function SessionForm({
                       <span className="block font-medium">{label}</span>
                       <span className="block text-sm text-muted">{summary}</span>
                       <span className="mt-1 block text-sm text-muted">
-                        Usually calls {new Intl.ListFormat("en").format(agents.map((a) => AGENTS[a].name))}.
+                        {text.calls(agentNames(agents, language))}
                       </span>
                     </span>
                     <span className="flex max-w-19 flex-wrap content-start justify-end gap-1 opacity-60 transition-opacity group-has-checked:opacity-100 group-hover:opacity-100 sm:max-w-none">
@@ -238,8 +255,8 @@ function SessionForm({
 
           <Field
             id={`${uid}-intention`}
-            label="Your intention"
-            hint="What should someone feel or understand? The agents read the work against this."
+            label={text.intention}
+            hint={text.intentionHint}
             error={errors.intention}
           >
             <textarea
@@ -254,8 +271,8 @@ function SessionForm({
           </Field>
           <Field
             id={`${uid}-desired_outcome`}
-            label="Desired outcome"
-            hint="For example: finish it for a group show, or sell a small print run."
+            label={text.outcome}
+            hint={text.outcomeHint}
             error={errors.desired_outcome}
           >
             <textarea
@@ -272,10 +289,11 @@ function SessionForm({
             />
           </Field>
 
+          <p className="text-sm text-muted">{text.language}</p>
           <Limitation ids={["approval"]} />
-          {error && <Notice tone="error">Your session was not started. {error}</Notice>}
+          {error && <Notice tone="error">{text.failed} {error}</Notice>}
           <button type="submit" disabled={pending} className={buttonClass()}>
-            {pending ? "Saving your artwork" : "Open the discussion"}
+            {pending ? text.saving : text.submit}
           </button>
         </div>
       </div>

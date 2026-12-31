@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { useText } from "@/components/language";
 
 const CHANGE = "rembuk-theme-change";
 
@@ -12,6 +13,7 @@ function subscribe(onChange: () => void) {
 const isDark = () => document.documentElement.dataset.theme === "dark";
 
 export function ThemeToggle() {
+  const { t } = useText();
   const dark = useSyncExternalStore(subscribe, isDark, () => false);
 
   function toggle() {
@@ -31,7 +33,7 @@ export function ThemeToggle() {
       onClick={toggle}
       className="min-h-11 px-2 text-sm text-muted hover:text-ink"
     >
-      {dark ? "Light theme" : "Dark theme"}
+      {dark ? t.theme.light : t.theme.dark}
     </button>
   );
 }

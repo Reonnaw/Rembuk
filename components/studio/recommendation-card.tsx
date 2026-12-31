@@ -3,46 +3,43 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { AgentMark } from "@/components/agent-mark";
+import { useText } from "@/components/language";
 import { buttonClass, inputClass } from "@/components/ui";
 import { AGENTS } from "@/lib/domain/agents";
-import type { Recommendation, RecommendationStatus, Report } from "@/lib/domain/types";
+import type { Language, Recommendation, Report } from "@/lib/domain/types";
 import type { Decision } from "@/lib/domain/workflow";
 import { useAction, useStudio } from "./provider";
-
-const OUTCOME: Record<RecommendationStatus, string> = {
-  pending: "Waiting for your decision",
-  accepted: "You accepted this",
-  rejected: "You rejected this",
-  edited: "You accepted this in your own words",
-  rediscuss: "You sent this back to the discussion",
-};
 
 export function RecommendationCard({
   rec,
   report,
+  writtenIn,
   open,
 }: {
   rec: Recommendation;
   report: Report;
+  /** Language of the agent's wording. */
+  writtenIn: Language;
   /** False on earlier versions, whose decisions are closed. */
   open: boolean;
 }) {
   const router = useRouter();
   const { studio } = useStudio();
+  const text = useText().t.recommendation;
   const { pending, error, run } = useAction();
   const [writing, setWriting] = useState<"edit" | "rediscuss" | null>(null);
   const agent = AGENTS[rec.agent].name;
-  const subject = `${agent}'s recommendation: ${rec.text.slice(0, 60)}`;
+  const subject = text.subject(agent, rec.text.slice(0, 60));
 
   const save = (decision: Decision) => run(() => studio.decide(report, rec.id, decision));
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const text = String(new FormData(event.currentTarget).get("text") ?? "");
+    const body = String(new FormData(event.currentTarget).get("text") ?? "");
     const saved =
       writing === "edit"
-        ? await save({ status: "edited", text })
-        : await run(() => studio.rediscuss(report, rec.id, text));
+        ? await save({ status: "edited", text: body })
+        : await run(() => studio.rediscuss(report, rec.id, body));
     if (!saved) return;
     setWriting(null);
     if (writing === "rediscuss") router.push(`/studio/discussions/${report.discussion_id}`);
@@ -60,11 +57,12 @@ export function RecommendationCard({
             rec.status === "pending" ? "text-muted" : "font-medium text-accent"
           }`}
         >
-          {OUTCOME[rec.status]}
+          {text.outcome[rec.status]}
         </span>
       </div>
 
       <p
+        lang={rec.edited_text ? undefined : writtenIn}
         className={`mt-3 leading-relaxed break-words whitespace-pre-line ${
           rec.status === "rejected" ? "text-muted line-through" : ""
         }`}
@@ -73,8 +71,10 @@ export function RecommendationCard({
       </p>
       {rec.edited_text && (
         <details className="mt-2 text-sm text-muted">
-          <summary className="min-h-11 content-center">{agent}&apos;s original wording</summary>
-          <p className="break-words whitespace-pre-line">{rec.text}</p>
+          <summary className="min-h-11 content-center">{text.original(agent)}</summary>
+          <p lang={writtenIn} className="break-words whitespace-pre-line">
+            {rec.text}
+          </p>
         </details>
       )}
 
@@ -87,7 +87,7 @@ export function RecommendationCard({
       {open && writing && (
         <form onSubmit={submit} className="mt-4 space-y-3">
           <label htmlFor={`${rec.id}-text`} className="block text-sm font-medium">
-            {writing === "edit" ? "Your version" : `What do you want to ask ${agent}?`}
+            {writing === "edit" ? text.yourVersion : text.question(agent)}
           </label>
           <textarea
             key={writing}
@@ -102,10 +102,10 @@ export function RecommendationCard({
           />
           <div className="flex flex-wrap gap-2">
             <button type="submit" disabled={pending} className={buttonClass()}>
-              {writing === "edit" ? "Save my version" : `Send to ${agent}`}
+              {writing === "edit" ? text.save : text.send(agent)}
             </button>
             <button type="button" onClick={() => setWriting(null)} className={secondary}>
-              Cancel
+              {text.cancel}
             </button>
           </div>
         </form>
@@ -119,7 +119,7 @@ export function RecommendationCard({
             onClick={() => save({ status: "accepted" })}
             className={secondary}
           >
-            Accept
+            {text.accept}
           </button>
           <button
             type="button"
@@ -127,7 +127,7 @@ export function RecommendationCard({
             onClick={() => setWriting("edit")}
             className={secondary}
           >
-            Edit
+            {text.edit}
           </button>
           <button
             type="button"
@@ -135,7 +135,7 @@ export function RecommendationCard({
             onClick={() => save({ status: "rejected" })}
             className={secondary}
           >
-            Reject
+            {text.reject}
           </button>
           <button
             type="button"
@@ -143,7 +143,7 @@ export function RecommendationCard({
             onClick={() => setWriting("rediscuss")}
             className={secondary}
           >
-            Discuss again
+            {text.rediscuss}
           </button>
         </div>
       )}
@@ -151,11 +151,11 @@ export function RecommendationCard({
         <button
           type="button"
           disabled={pending}
-          aria-label={`Change decision on ${subject}`}
+          aria-label={text.changeOn(subject)}
           onClick={() => save({ status: "pending" })}
           className={`${buttonClass("quiet")} mt-2`}
         >
-          Change decision
+          {text.change}
         </button>
       )}
     </li>

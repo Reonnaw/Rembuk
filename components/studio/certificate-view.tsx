@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { useText } from "@/components/language";
 import { Limitation } from "@/components/limitation";
 import { LogoMark } from "@/components/logo";
 import { buttonClass } from "@/components/ui";
 import type { Artwork, ArtworkHash, Certificate as CertificateRow } from "@/lib/domain/types";
+import { AppError } from "@/lib/errors";
 import { formatTime } from "@/lib/format";
 import { ArtworkImage } from "./artwork";
 import { Hash } from "./hash";
@@ -14,25 +16,26 @@ import { useLoad, useStudio } from "./provider";
 
 export function CertificateView({ artworkId }: { artworkId: string }) {
   const { studio } = useStudio();
+  const text = useText().t.certificate;
   const { data, error, retry } = useLoad(`certificate:${artworkId}`, async () => {
     const [artwork, [certificate], [hash]] = await Promise.all([
       studio.store.get("artworks", artworkId),
       studio.store.list("certificates", { artwork_id: artworkId }),
       studio.store.list("artwork_hashes", { artwork_id: artworkId }),
     ]);
-    if (!artwork) throw new Error("It does not exist, or it belongs to another account.");
+    if (!artwork) throw new AppError((e) => e.notYours);
     return { artwork, certificate, hash };
   });
-  if (!data) return <LoadState what="the certificate" error={error} retry={retry} />;
+  if (!data) return <LoadState what="certificate" error={error} retry={retry} />;
   const { artwork, certificate, hash } = data;
 
   if (!certificate || !hash) {
     return (
       <div className="max-w-xl space-y-6 pt-[8vh]">
-        <h1 className="text-3xl font-medium tracking-tight">No certificate yet</h1>
-        <p className="text-muted">Register the fingerprint, then issue a certificate from the record.</p>
+        <h1 className="text-3xl font-medium tracking-tight">{text.none}</h1>
+        <p className="text-muted">{text.noneBody}</p>
         <Link href={`/studio/artworks/${artworkId}`} className={buttonClass()}>
-          Go to the artwork record
+          {text.toRecord}
         </Link>
       </div>
     );
@@ -50,14 +53,16 @@ export function Certificate({
   certificate: CertificateRow;
   hash: ArtworkHash;
 }) {
+  const { t, language } = useText();
+  const text = t.certificate;
   return (
     <div className="mx-auto max-w-4xl">
       <div className="no-print mb-6 flex flex-wrap items-center justify-between gap-3">
         <Link href={`/studio/artworks/${artwork.id}`} className={buttonClass("quiet")}>
-          Back to the artwork record
+          {text.back}
         </Link>
         <button type="button" onClick={() => window.print()} className={buttonClass("secondary")}>
-          Print or save as PDF
+          {text.print}
         </button>
       </div>
 
@@ -65,7 +70,7 @@ export function Certificate({
         <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 border-b border-ink pb-5">
           <h1 className="flex items-center gap-3 text-2xl font-medium tracking-tight sm:text-3xl">
             <LogoMark className="size-9" />
-            Digital Certificate
+            {text.title}
           </h1>
           <p className="font-mono text-provenance">{certificate.reference}</p>
         </header>
@@ -79,33 +84,33 @@ export function Certificate({
             </p>
             <p className="mt-1 text-lg break-words">{certificate.artist_name}</p>
             <dl className="mt-6 border-t border-line text-sm">
-              <Row label="Artwork ID">
+              <Row label={text.artworkId}>
                 <span className="font-mono text-xs break-all">{certificate.artwork_id}</span>
               </Row>
-              <Row label="Artist wallet">
+              <Row label={text.wallet}>
                 {certificate.wallet_address ? (
                   <span className="font-mono text-xs break-all">{certificate.wallet_address}</span>
                 ) : (
-                  "Not linked"
+                  text.notLinked
                 )}
               </Row>
-              <Row label="Fingerprint registered">{formatTime(hash.created_at)}</Row>
-              <Row label="Certificate issued">{formatTime(certificate.created_at)}</Row>
-              <Row label="Blockchain record">
+              <Row label={text.registered}>{formatTime(hash.created_at, language)}</Row>
+              <Row label={text.issued}>{formatTime(certificate.created_at, language)}</Row>
+              <Row label={text.chain}>
                 {hash.tx_ref ? (
                   <>
-                    {hash.simulated && "Simulated, no transaction was sent."}
+                    {hash.simulated && text.simulated}
                     <span className="block font-mono text-xs break-all">{hash.tx_ref}</span>
                   </>
                 ) : (
-                  "None"
+                  text.noChain
                 )}
               </Row>
             </dl>
           </div>
         </div>
         <div className="border-t border-line pt-6">
-          <h2 className="mb-3 text-sm font-medium">{hash.algorithm} fingerprint of the original file</h2>
+          <h2 className="mb-3 text-sm font-medium">{text.fingerprintOf(hash.algorithm)}</h2>
           <Hash value={hash.hash} />
         </div>
         <footer className="mt-8 border-t border-line pt-6">

@@ -40,7 +40,8 @@ Body of `runs` and `reports`:
 
 The objects carry every column of their table. The example leaves some out.
 
-- `language` (**new**): `id` or `en`. Missing means `id`. The column `discussions.language` wins when it
+- `language`: `id` or `en`. The website sends the language the discussion was started in. Missing means
+  `id`. The column `discussions.language` wins when it
   is set, so a discussion never changes language. The other endpoints take `?language=en` for error
   texts.
 - `objective`: `artwork_evaluation`, `creative_development`, `market_analysis` or
@@ -227,7 +228,7 @@ Start the run only when the service is ready. The discussion then stays `queued`
 
 Any status outside 200 to 299 is shown as a failed run or report, with the option to try again.
 
-The body is new. `detail` is written for the artist, in the language of the discussion:
+The website shows `detail`, or the status number when there is none. `detail` is written for the artist, in the language of the discussion:
 
 ```json
 { "detail": "...", "code": "run_in_progress", "retryable": true }

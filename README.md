@@ -29,6 +29,12 @@ Without any configuration the app runs in demo mode, so every screen can be trie
 
 The studio shows a notice while either part is in demo mode.
 
+The interface is in Indonesian by default. The `ID | EN` button in every header saves the choice in the
+`rembuk-language` cookie, and the browser's own language is ignored. Texts live in `lib/i18n/id.ts` and
+`lib/i18n/en.ts`, and TypeScript fails when one of them misses a text. A discussion keeps the language it
+was started in, stored in `discussions.language`, so `0002_agent_backend.sql` has to be applied before
+new sessions can be saved in Supabase.
+
 | Command | Does |
 | --- | --- |
 | `pnpm test` | Unit and integration tests |

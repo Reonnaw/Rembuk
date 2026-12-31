@@ -744,19 +744,15 @@ file di `listing-images` perlu dibersihkan terpisah.
 
 ## 10. Perubahan untuk tim frontend
 
-Klien lama tetap berjalan tanpa perubahan ini, tetapi diskusi baru akan dijawab dalam bahasa Indonesia
-dan usulan listing tidak terlihat.
+Bahasa antarmuka, `language` di permintaan, dan `detail` pada respons gagal sudah dikerjakan (lihat
+`lib/i18n/`). Sisanya di bawah ini. Klien tetap berjalan tanpanya, tetapi usulan listing tidak terlihat.
 
 | Perubahan | Lokasi |
 | --- | --- |
-| Pilihan bahasa saat membuat sesi, disimpan di `discussions.language` | `new-session-form.tsx`, `lib/domain/types.ts`, `lib/studio.ts` |
-| Kirim `language` di tingkat atas permintaan | `lib/agents/types.ts`, `lib/agents/http.ts` |
 | Baca `steps`, `tool_call`, `tool_result`, `action_proposed` | `lib/agents/`, `lib/studio.ts`, `discussion-room.tsx` |
-| Tampilkan `detail` dari respons HTTP yang gagal. Sekarang hanya nomor status yang tampil. | `lib/agents/http.ts` |
 | Cek `/health` dan tampilkan "server sedang dibangunkan" | `lib/agents/http.ts`, `discussion-room.tsx` |
 | Layar tinjau, isi harga dan kontak beserta `contact_notice`, setujui, terbitkan, dan tarik | Komponen baru |
 | Halaman publik `/listings/[id]`. `proxy.ts` tidak perlu diubah karena tidak menjaga rute ini. | Rute baru |
-| Terjemahkan antarmuka, termasuk judul laporan dan `LIMITATIONS` | `lib/domain/`, komponen |
 
 Jika seniman mengedit deskripsi produk di laporan, usulan listing tidak ikut berubah. Website perlu
 mengirim teks itu sebagai revisi.

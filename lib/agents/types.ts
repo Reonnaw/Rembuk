@@ -1,7 +1,16 @@
 import type { ReportDraft } from "@/lib/domain/report";
-import type { AgentId, AgentMessage, Artwork, Discussion, MarketNote } from "@/lib/domain/types";
+import type {
+  AgentId,
+  AgentMessage,
+  Artwork,
+  Discussion,
+  Language,
+  MarketNote,
+} from "@/lib/domain/types";
 
 export interface DiscussionInput {
+  /** The language the agents answer in. It belongs to the discussion, not to the page. */
+  language: Language;
   artwork: Artwork;
   discussion: Discussion;
   /** The whole discussion so far, oldest first. The last artist message is the open request. */

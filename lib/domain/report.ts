@@ -1,17 +1,19 @@
+import { AppError } from "@/lib/errors";
 import { isAgentId } from "./agents";
 import { parseMarketNotes } from "./market";
 import type { AgentId, Recommendation, ReportSection, SectionKey } from "./types";
 
-export const REPORT_SECTIONS: { key: SectionKey; title: string; coveredBy: AgentId[] }[] = [
-  { key: "overview", title: "Artwork Overview", coveredBy: ["lumi"] },
-  { key: "visual_analysis", title: "Visual Analysis", coveredBy: ["lumi"] },
-  { key: "artistic_evaluation", title: "Artistic Evaluation", coveredBy: ["rana"] },
-  { key: "strengths_weaknesses", title: "Strengths & Weaknesses", coveredBy: ["lumi", "rana"] },
-  { key: "improvements", title: "Suggested Improvements", coveredBy: ["rana"] },
-  { key: "audience", title: "Target Audience", coveredBy: ["nara"] },
-  { key: "market_insights", title: "Market Insights", coveredBy: ["nara"] },
-  { key: "business", title: "Business Recommendations", coveredBy: ["kavi"] },
-  { key: "product_description", title: "Suggested Product Description", coveredBy: ["kavi"] },
+/** Order and authors of the sections. Titles are in lib/i18n. */
+export const REPORT_SECTIONS: { key: SectionKey; coveredBy: AgentId[] }[] = [
+  { key: "overview", coveredBy: ["lumi"] },
+  { key: "visual_analysis", coveredBy: ["lumi"] },
+  { key: "artistic_evaluation", coveredBy: ["rana"] },
+  { key: "strengths_weaknesses", coveredBy: ["lumi", "rana"] },
+  { key: "improvements", coveredBy: ["rana"] },
+  { key: "audience", coveredBy: ["nara"] },
+  { key: "market_insights", coveredBy: ["nara"] },
+  { key: "business", coveredBy: ["kavi"] },
+  { key: "product_description", coveredBy: ["kavi"] },
 ];
 
 /** What an agent backend returns. Decisions are not part of it: only the artist makes those. */
@@ -33,7 +35,7 @@ export function assembleReport(draft: ReportDraft): {
   recommendations: Recommendation[];
 } {
   if (!Array.isArray(draft?.sections) || !Array.isArray(draft?.recommendations)) {
-    throw new Error("The report came back in a format REMBUK cannot read.");
+    throw new AppError((t) => t.reportFormat);
   }
   const known = new Set(REPORT_SECTIONS.map((s) => s.key));
 

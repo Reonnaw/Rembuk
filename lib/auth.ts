@@ -3,6 +3,7 @@ import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { DEMO_COOKIE } from "@/lib/auth-paths";
 import { supabaseEnv } from "@/lib/env";
+import { getText } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 
 export interface SessionUser {
@@ -21,5 +22,5 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   const { data } = await supabase.auth.getClaims();
   if (!data) return null;
   const { sub, email, user_metadata } = data.claims;
-  return { id: sub, name: user_metadata?.display_name || email || "Artist" };
+  return { id: sub, name: user_metadata?.display_name || email || (await getText()).artist };
 }

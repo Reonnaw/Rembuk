@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useText } from "@/components/language";
 import { Limitation } from "@/components/limitation";
 import { Field, Notice, buttonClass, describedBy, inputClass } from "@/components/ui";
 import { sha256Hex } from "@/lib/domain/fingerprint";
@@ -26,23 +27,24 @@ const replaceable = (record: { tx_ref: string | null; simulated: boolean }) =>
   !record.tx_ref || (record.simulated && web3Service.mode === "live");
 
 export function Verification({ artwork, hash, certificate, nft, approvedDescription }: Props) {
+  const text = useText().t.verification;
   const titleId = useId();
   return (
     <section aria-labelledby={titleId} className="min-w-0">
       <h2 id={titleId} className="text-3xl font-medium tracking-tight">
-        Verification
+        {text.title}
       </h2>
       <p className="mt-2 max-w-prose text-muted">
-        Three optional records. Each one starts only when you ask for it.
+        {text.intro}
       </p>
       <div className="mt-6 border-t border-ink">
-        <Record title="Fingerprint">
+        <Record title={text.fingerprint}>
           <Fingerprint artwork={artwork} hash={hash} />
         </Record>
-        <Record title="Digital certificate">
+        <Record title={text.certificate}>
           <CertificateStep artwork={artwork} hash={hash} certificate={certificate} />
         </Record>
-        <Record title="Blockchain">
+        <Record title={text.blockchain}>
           <Chain
             artwork={artwork}
             hash={hash}
@@ -65,15 +67,15 @@ function Record({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function Fingerprint({ artwork, hash }: { artwork: Artwork; hash?: ArtworkHash }) {
+  const { t, language } = useText();
+  const text = t.verification;
   const { studio } = useStudio();
   const { pending, error, run } = useAction();
 
   if (!hash) {
     return (
       <>
-        <p className="max-w-prose">
-          REMBUK computes a SHA-256 hash of your original file and records it with the time.
-        </p>
+        <p className="max-w-prose">{text.hashIntro}</p>
         <Limitation ids={["hash", "origin"]} />
         {error && <Notice tone="error">{error}</Notice>}
         <button
@@ -82,7 +84,7 @@ function Fingerprint({ artwork, hash }: { artwork: Artwork; hash?: ArtworkHash }
           onClick={() => run(() => studio.registerFingerprint(artwork))}
           className={buttonClass()}
         >
-          {pending ? "Computing the hash" : "Register fingerprint"}
+          {pending ? text.computing : text.register}
         </button>
       </>
     );
@@ -91,10 +93,8 @@ function Fingerprint({ artwork, hash }: { artwork: Artwork; hash?: ArtworkHash }
     <>
       <Hash value={hash.hash} />
       <p className="text-sm text-muted tabular-nums">
-        {hash.algorithm}, registered {formatTime(hash.created_at)}.{" "}
-        {hash.server_checked
-          ? "Computed in your browser and confirmed on the server."
-          : "Computed in your browser only."}
+        {text.registered(hash.algorithm, formatTime(hash.created_at, language))}{" "}
+        {hash.server_checked ? text.confirmed : text.browserOnly}
       </p>
       <CompareFile expected={hash.hash} />
       <Limitation ids={["hash", "origin"]} />
@@ -103,13 +103,14 @@ function Fingerprint({ artwork, hash }: { artwork: Artwork; hash?: ArtworkHash }
 }
 
 function CompareFile({ expected }: { expected: string }) {
+  const text = useText().t.verification;
   const inputId = useId();
   const [result, setResult] = useState<{ name: string; same: boolean } | null>(null);
   const { error, run } = useAction();
   return (
     <div>
       <label htmlFor={inputId} className="block text-sm font-medium">
-        Check another file against this fingerprint
+        {text.compare}
       </label>
       <input
         id={inputId}
@@ -130,8 +131,8 @@ function CompareFile({ expected }: { expected: string }) {
       <p role="status" className="mt-2 text-sm">
         {result &&
           (result.same
-            ? `${result.name} is the same file, byte for byte.`
-            : `${result.name} is a different file. Resaving or exporting an image also changes its hash.`)}
+            ? text.same(result.name)
+            : text.different(result.name))}
       </p>
       {error && <p className="text-sm text-danger">{error}</p>}
     </div>
@@ -139,6 +140,8 @@ function CompareFile({ expected }: { expected: string }) {
 }
 
 function CertificateStep({ artwork, hash, certificate }: Omit<Props, "nft" | "approvedDescription">) {
+  const { t, language } = useText();
+  const text = t.verification;
   const { studio, user, wallet } = useStudio();
   const nameId = useId();
   const { pending, error, run } = useAction();
@@ -149,30 +152,30 @@ function CertificateStep({ artwork, hash, certificate }: Omit<Props, "nft" | "ap
         <p>
           <span className="font-mono">{certificate.reference}</span>
           <span className="block text-sm text-muted tabular-nums">
-            Issued {formatTime(certificate.created_at)} to {certificate.artist_name}
+            {text.issued(formatTime(certificate.created_at, language), certificate.artist_name)}
           </span>
         </p>
         <Link href={`/studio/artworks/${artwork.id}/certificate`} className={buttonClass("secondary")}>
-          Open the certificate
+          {text.openCertificate}
         </Link>
       </>
     );
   }
   if (!hash) {
-    return <p className="text-muted">Register the fingerprint first. The certificate refers to it.</p>;
+    return <p className="text-muted">{text.certificateNeedsHash}</p>;
   }
 
   function issue(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = String(new FormData(event.currentTarget).get("artist_name"));
-    run(() => studio.issueCertificate(artwork, hash!, name, wallet));
+    run(() => studio.issueCertificate(artwork, hash!, name, wallet, language));
   }
   return (
     <form onSubmit={issue} className="space-y-4">
       <Field
         id={nameId}
-        label="Artist name on the certificate"
-        hint="A certificate cannot be changed after it is issued."
+        label={text.certificateName}
+        hint={text.certificateHint}
       >
         <input
           id={nameId}
@@ -185,31 +188,29 @@ function CertificateStep({ artwork, hash, certificate }: Omit<Props, "nft" | "ap
           className={inputClass}
         />
       </Field>
-      {error && <Notice tone="error">The certificate was not issued. {error}</Notice>}
+      {error && <Notice tone="error">{text.certificateFailed} {error}</Notice>}
       <button type="submit" disabled={pending} className={buttonClass()}>
-        {pending ? "Issuing" : "Issue certificate"}
+        {pending ? text.issuing : text.issue}
       </button>
     </form>
   );
 }
 
 function Chain({ artwork, hash, nft, approvedDescription }: Omit<Props, "certificate">) {
+  const { t } = useText();
+  const text = t.verification;
   const { studio, wallet } = useStudio();
   const { pending, error, run } = useAction();
 
   if (!hash) {
-    return (
-      <p className="text-muted">
-        Register the fingerprint first. Nothing else in REMBUK depends on a blockchain.
-      </p>
-    );
+    return <p className="text-muted">{text.chainNeedsHash}</p>;
   }
   return (
     <>
       <WalletStatus />
 
       <div className="space-y-3 border-t border-line pt-5">
-        <h4 className="font-medium">Hash record</h4>
+        <h4 className="font-medium">{text.hashRecord}</h4>
         {hash.tx_ref && <ChainReference record={hash} />}
         {error && <Notice tone="error">{error}</Notice>}
         {replaceable(hash) && (
@@ -219,14 +220,14 @@ function Chain({ artwork, hash, nft, approvedDescription }: Omit<Props, "certifi
             onClick={() => wallet && run(() => studio.recordOnChain(hash, wallet))}
             className={buttonClass("secondary")}
           >
-            {pending ? "Recording" : wallet ? "Record this hash" : "Connect a wallet to record this hash"}
+            {pending ? text.recording : wallet ? text.record : text.walletFirst}
           </button>
         )}
       </div>
 
       <div className="space-y-3 border-t border-line pt-5">
         <h4 className="font-medium">
-          NFT <span className="font-normal text-muted">(optional)</span>
+          NFT <span className="font-normal text-muted">{t.optional}</span>
         </h4>
         {nft && (
           <>
@@ -250,10 +251,11 @@ function ChainReference({
 }: {
   record: { network: string | null; tx_ref: string | null; simulated: boolean };
 }) {
+  const text = useText().t.verification;
   return (
     <p className="text-sm break-all">
       {record.simulated && (
-        <span className="block font-medium">Simulated. No transaction was sent.</span>
+        <span className="block font-medium">{text.simulated}</span>
       )}
       <span className="text-muted">
         {record.network}, <span className="font-mono">{record.tx_ref}</span>

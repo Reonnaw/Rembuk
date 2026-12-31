@@ -1,37 +1,11 @@
 import type { AgentId, Objective } from "./types";
 
-export const AGENTS: Record<
-  AgentId,
-  { name: string; role: string; about: string; hello: string }
-> = {
-  lumi: {
-    name: "Lumi",
-    role: "Visual Analyst",
-    about:
-      "Blunt fringe, round glasses, and an empty frame she holds up to check a composition. Leans in before she speaks.",
-    hello: "Hi, I'm Lumi. I look at what is in the frame.",
-  },
-  rana: {
-    name: "Rana",
-    role: "Art & Aesthetic Critic",
-    about:
-      "A maroon hijab, one raised eyebrow, and a fan of color swatches. The first to disagree, and warm about it.",
-    hello: "Hi, I'm Rana. I ask whether it says what you meant.",
-  },
-  nara: {
-    name: "Nara",
-    role: "Market Intelligence Analyst",
-    about:
-      "Curls, a pencil behind the ear, a clipboard. Solid bars have a source. The dashed bar is still a guess.",
-    hello: "Hi, I'm Nara. I look for who might want it.",
-  },
-  kavi: {
-    name: "Kavi",
-    role: "Creative Business Strategist",
-    about:
-      "Friday batik in a kawung pattern, short beard, price tag in hand. Waits, listens, then turns it into a plan.",
-    hello: "Hi, I'm Kavi. I turn the discussion into a plan.",
-  },
+/** Names are the same in every language. Roles and descriptions are in lib/i18n. */
+export const AGENTS: Record<AgentId, { name: string }> = {
+  lumi: { name: "Lumi" },
+  rana: { name: "Rana" },
+  nara: { name: "Nara" },
+  kavi: { name: "Kavi" },
 };
 
 /** Working order: later agents read what earlier ones found. */
@@ -40,43 +14,32 @@ export const AGENT_IDS = ["lumi", "rana", "nara", "kavi"] as const satisfies rea
 export const isAgentId = (value: unknown): value is AgentId =>
   AGENT_IDS.includes(value as AgentId);
 
-export const OBJECTIVES: Record<
-  Objective,
-  { label: string; summary: string; agents: AgentId[]; reason: string }
-> = {
-  artwork_evaluation: {
-    label: "Artwork Evaluation",
-    summary: "A close look at composition, color and style.",
-    agents: ["lumi", "rana"],
-    reason: "An evaluation needs a visual reading and a critique. No market work is required.",
-  },
-  creative_development: {
-    label: "Creative Development",
-    summary: "What to push further, and what to leave alone.",
-    agents: ["lumi", "rana", "kavi"],
-    reason:
-      "Lumi and Rana look at what could change. Kavi checks those changes against your desired outcome.",
-  },
-  market_analysis: {
-    label: "Market Analysis",
-    summary: "Who might want it, with sources kept apart from guesses.",
-    agents: ["lumi", "nara", "kavi"],
-    reason:
-      "Nara needs Lumi's description of the work before looking at buyers. Kavi turns the result into positioning.",
-  },
-  prepare_for_selling: {
-    label: "Prepare Artwork for Selling",
-    summary: "Positioning, price range and a product description.",
-    agents: ["lumi", "rana", "nara", "kavi"],
-    reason: "A listing draws on the visual reading, the critique, the market and the strategy.",
-  },
+/** Who each goal calls. Labels, summaries and reasons are in lib/i18n. */
+export const OBJECTIVES: Record<Objective, { agents: AgentId[] }> = {
+  artwork_evaluation: { agents: ["lumi", "rana"] },
+  creative_development: { agents: ["lumi", "rana", "kavi"] },
+  market_analysis: { agents: ["lumi", "nara", "kavi"] },
+  prepare_for_selling: { agents: ["lumi", "rana", "nara", "kavi"] },
 };
 
+// English and Indonesian together, because artists mix them.
 const TOPICS: [AgentId, RegExp][] = [
-  ["lumi", /\b(composition|focal|balance|crop|layout|object|space|framing)/i],
-  ["rana", /\b(colou?r|mood|feel|style|meaning|emotion|palette|tone|intention|wanted|meant)/i],
-  ["nara", /\b(market|buyers?|audience|trend|collectors?|demand|customers?)/i],
-  ["kavi", /\b(pric|sell|listing|position|describe|description|strategy|licen[sc])/i],
+  [
+    "lumi",
+    /\b(composition|focal|balance|crop|layout|object|space|framing|komposisi|fokus|keseimbang|seimbang|potong|tata letak|objek|ruang|bingkai)/i,
+  ],
+  [
+    "rana",
+    /\b(colou?r|mood|feel|style|meaning|emotion|palette|tone|intention|wanted|meant|warna|suasana|rasa|perasaan|gaya|makna|emosi|palet|nada|niat|maksud|ingin)/i,
+  ],
+  [
+    "nara",
+    /\b(market|buyers?|audience|trend|collectors?|demand|customers?|pasar|pembeli|audiens|tren|kolektor|peminat|pelanggan|permintaan)/i,
+  ],
+  [
+    "kavi",
+    /\b(pric|sell|listing|position|describe|description|strategy|licen[sc]|harga|jual|menjual|dijual|penjualan|posisi|deskripsi|strategi|lisensi)/i,
+  ],
 ];
 
 /** Picks who answers a follow-up: the agents the artist named, else by topic, else everyone already present. */

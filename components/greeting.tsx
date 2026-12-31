@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { Character } from "@/components/character";
+import { useText } from "@/components/language";
 import { AGENTS, AGENT_IDS } from "@/lib/domain/agents";
 import type { AgentId } from "@/lib/domain/types";
 
 /** The four agents behind a table line. Pointing at one, or pressing them, makes them say hello. */
 export function Greeting({ className = "" }: { className?: string }) {
+  const { t } = useText();
   const [agent, setAgent] = useState<AgentId>("lumi");
   return (
     <div className={`bg-stage ${className}`}>
@@ -22,7 +24,7 @@ export function Greeting({ className = "" }: { className?: string }) {
             width: "min(17rem, 72%)",
           }}
         >
-          {AGENTS[agent].hello}
+          {t.agents[agent].hello}
         </div>
       </div>
       <div className="grid grid-cols-4 border-b-[1.5px] border-ink">
@@ -30,7 +32,7 @@ export function Greeting({ className = "" }: { className?: string }) {
           <button
             key={id}
             type="button"
-            aria-label={`Meet ${AGENTS[id].name}`}
+            aria-label={t.landing.meet(AGENTS[id].name)}
             aria-pressed={id === agent}
             onClick={() => setAgent(id)}
             onPointerEnter={() => setAgent(id)}
