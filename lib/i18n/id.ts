@@ -283,6 +283,7 @@ export const id: Messages = {
       "Proses ini dimulai di tempat lain, atau tabnya sudah ditutup. Jawaban sejauh ini tersimpan. Lanjutkan hanya jika tidak ada tab lain yang menjalankannya.",
     stopped: "Agen berhenti sebelum selesai. Jawaban sejauh ini tersimpan.",
     resume: "Lanjutkan diskusi",
+    retryAfter: (seconds) => `Tunggu sekitar ${seconds} detik sebelum melanjutkan.`,
     artwork: "Karya",
     intention: "Niat kamu",
     outcome: "Hasil yang diinginkan",
@@ -306,6 +307,22 @@ export const id: Messages = {
     writing: "Menulis laporan",
     createVersion: (version) => `Buat laporan versi ${version}`,
     create: "Buat laporan",
+  },
+
+  activity: {
+    title: "Yang sedang dikerjakan agen",
+    status: { waiting: "Menunggu", working: "Bekerja", done: "Selesai", failed: "Gagal" },
+    after: (names) => `Mulai setelah ${names}.`,
+    search: (name) => `${name} mencari: `,
+    searchAgain: (name) => `${name} mencari lagi: `,
+    readImage: (name) => `${name} membaca gambar`,
+    calculate: (name, count) => `${name} menghitung kisaran harga dari ${count} pembanding`,
+    propose: (name) => `${name} menyiapkan usulan listing`,
+    otherTool: (name) => `${name} memakai alat bantu`,
+    pending: "Sedang berjalan",
+    stopped: "Berhenti sebelum selesai.",
+    failed: "Gagal.",
+    cached: "(tersimpan dari pencarian sebelumnya)",
   },
 
   market: {

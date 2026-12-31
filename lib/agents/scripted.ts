@@ -149,6 +149,8 @@ export function createScriptedAgentApi({ measure = measureImage, pauseMs = 900 }
       yield {
         type: "plan",
         agents,
+        // The templates have no tasks or tools to show.
+        steps: [],
         reason: note
           ? text.noteGoesTo(agentNames(agents, language))
           : messagesFor(language).objectives[discussion.objective].reason,

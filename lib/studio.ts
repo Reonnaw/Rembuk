@@ -1,4 +1,5 @@
 import type { AgentApi, DiscussionInput } from "@/lib/agents/types";
+import { answeredAlready, updateActivity, type Activity } from "@/lib/domain/activity";
 import { AGENT_IDS } from "@/lib/domain/agents";
 import { certificateReference, sha256Hex } from "@/lib/domain/fingerprint";
 import { assembleReport } from "@/lib/domain/report";
@@ -64,6 +65,7 @@ export function createStudio({
 }) {
   const listeners = new Set<() => void>();
   const working = new Map<string, AgentId | null>();
+  const activities = new Map<string, Activity>();
   let version = 0;
   const changed = () => {
     version++;
@@ -151,6 +153,8 @@ export function createStudio({
     getVersion: () => version,
     isRunning: (discussionId: string) => working.has(discussionId),
     speaking: (discussionId: string) => working.get(discussionId) ?? null,
+    /** The latest run in this tab. Undefined after a reload, because it is not stored. */
+    activity: (discussionId: string) => activities.get(discussionId),
     latestReport,
 
     async addArtwork({ title, description, file, width, height }: NewArtwork): Promise<Artwork> {
@@ -194,9 +198,18 @@ export function createStudio({
       let discussion: Discussion = claimed;
 
       working.set(discussionId, null);
+      let activity: Activity = { steps: [], calls: [], live: true };
+      const track = (event: Parameters<typeof updateActivity>[1], answered?: Set<string>) => {
+        activity = updateActivity(activity, event, answered);
+        activities.set(discussionId, activity);
+      };
+      activities.delete(discussionId);
       changed();
       try {
-        for await (const event of agents.runDiscussion(await inputFor(discussion))) {
+        const input = await inputFor(discussion);
+        const answered = answeredAlready(input.messages);
+        for await (const event of agents.runDiscussion(input)) {
+          track(event, answered);
           if (event.type === "plan") {
             const called = new Set([...discussion.agents, ...event.agents]);
             const patch = {
@@ -221,6 +234,7 @@ export function createStudio({
         }
         await move(discussion, "awaiting_artist");
       } catch (error) {
+        track({ type: "failed" });
         await move(discussion, "failed").catch(() => null);
         throw error;
       } finally {

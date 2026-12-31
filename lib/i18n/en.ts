@@ -1,3 +1,4 @@
+import type { StepStatus } from "@/lib/domain/activity";
 import type {
   AgentId,
   DiscussionStatus,
@@ -295,6 +296,7 @@ export const en = {
       "This run was started somewhere else, or its tab was closed. Replies so far are saved. Continue only if no other tab is running it.",
     stopped: "The agents stopped before finishing. Replies so far are saved.",
     resume: "Continue the discussion",
+    retryAfter: (seconds: number) => `Wait about ${seconds} seconds before you continue.`,
     artwork: "The artwork",
     intention: "Your intention",
     outcome: "Desired outcome",
@@ -318,6 +320,26 @@ export const en = {
     writing: "Writing the report",
     createVersion: (version: number) => `Create report version ${version}`,
     create: "Create the report",
+  },
+
+  activity: {
+    title: "What the agents are doing",
+    status: { waiting: "Waiting", working: "Working", done: "Done", failed: "Failed" } as Record<
+      StepStatus,
+      string
+    >,
+    after: (names: string) => `Starts after ${names}.`,
+    search: (name: string) => `${name} is searching for: `,
+    searchAgain: (name: string) => `${name} is searching again for: `,
+    readImage: (name: string) => `${name} is reading the image`,
+    calculate: (name: string, count: number) =>
+      `${name} is working out a price range from ${count} comparable listings`,
+    propose: (name: string) => `${name} is preparing a listing`,
+    otherTool: (name: string) => `${name} is using a tool`,
+    pending: "In progress",
+    stopped: "Stopped before it finished.",
+    failed: "Failed.",
+    cached: "(saved from an earlier search)",
   },
 
   market: {
