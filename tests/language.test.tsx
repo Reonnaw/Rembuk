@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import NotFound from "@/app/not-found";
 import Home from "@/app/page";
+import ListingLayout from "@/app/listing/layout";
 import AuthLayout from "@/app/(auth)/layout";
 import { LanguageProvider } from "@/components/language";
 import { AppError, errorText } from "@/lib/errors";
@@ -48,7 +49,7 @@ describe("language choice", () => {
   });
 
   it("is offered in the public headers, with the current one pressed", async () => {
-    const pages = [await Home(), await NotFound(), AuthLayout({ children: null })];
+    const pages = [await Home(), await NotFound(), AuthLayout({ children: null }), ListingLayout({ children: null })];
     for (const page of pages) {
       const html = renderToStaticMarkup(<LanguageProvider language="id">{page}</LanguageProvider>);
       const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"));

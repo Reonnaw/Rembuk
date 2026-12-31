@@ -108,6 +108,7 @@ export const en = {
     certificate: "Digital certificate",
     discussion: "Discussion room",
     report: "Creative and business report",
+    listing: "Listing",
   },
 
   agents: AGENT_TEXT,
@@ -139,6 +140,7 @@ export const en = {
     certificate: { busy: "Loading the certificate", failed: "Could not load the certificate." },
     discussion: { busy: "Loading the discussion", failed: "Could not load the discussion." },
     report: { busy: "Loading the report", failed: "Could not load the report." },
+    listing: { busy: "Loading the listing", failed: "Could not load the listing." },
   },
 
   landing: {
@@ -415,6 +417,14 @@ export const en = {
     reject: "Reject",
     reuse: "Change and propose again",
     openPage: "Open the public page",
+    publicPage: "Public listing",
+    publishedAt: (time: string) => `Published ${time}`,
+    imageAlt: (title: string) => `Artwork: ${title}`,
+    noImage: "No image is available.",
+    noPayment: "REMBUK takes no payment and no orders. Arrange everything with the artist through the contact above.",
+    demoOnly: "Demo mode: this page only opens in this browser.",
+    goneTitle: "This listing is not public.",
+    goneBody: "The artist may have withdrawn it, or the link is incomplete.",
     withdraw: "Withdraw the listing",
     withdrawAsk: "The page stops being public at once. Copies that others saved stay with them.",
     withdrawYes: "Yes, withdraw it",
