@@ -5,6 +5,7 @@ import { signOut } from "@/app/(auth)/actions";
 import { LanguageToggle } from "@/components/language";
 import { LoadState } from "@/components/studio/load-state";
 import { StudioProvider } from "@/components/studio/provider";
+import { ServerStatus } from "@/components/studio/server-status";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getSessionUser } from "@/lib/auth";
@@ -60,6 +61,7 @@ async function SignedIn({ children }: { children: ReactNode }) {
           </span>
         </p>
       )}
+      <ServerStatus />
       <main className="page mx-auto w-full max-w-7xl flex-1 px-5 pt-8 pb-20 sm:px-8">{children}</main>
     </StudioProvider>
   );

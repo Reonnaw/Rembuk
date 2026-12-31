@@ -19,6 +19,7 @@ import { assertDiscussionMove, decide, type Decision } from "@/lib/domain/workfl
 import { AppError } from "@/lib/errors";
 import { languageOf, messagesFor, type Messages } from "@/lib/i18n";
 import { createListingDesk } from "@/lib/listings";
+import type { ServerHealth } from "@/lib/agents/health";
 import type { ListingApi } from "@/lib/agents/listings";
 import type { ListingStore } from "@/lib/store/listings";
 import type { StudioStore } from "@/lib/store/types";
@@ -60,6 +61,7 @@ export function createStudio({
   web3,
   serverHash,
   listings,
+  server = null,
 }: {
   store: StudioStore;
   agents: AgentApi;
@@ -68,6 +70,8 @@ export function createStudio({
   serverHash?: (artworkId: string) => Promise<string>;
   /** Absent with the scripted agents, who never propose a listing. */
   listings?: { api: ListingApi; store: ListingStore };
+  /** Absent with the scripted agents, who need no server. */
+  server?: ServerHealth | null;
 }) {
   const listeners = new Set<() => void>();
   const working = new Map<string, AgentId | null>();
@@ -155,6 +159,7 @@ export function createStudio({
   return {
     store,
     listings: desk,
+    server,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
@@ -200,6 +205,9 @@ export function createStudio({
 
     /** Works through a queued discussion. Safe to call twice: only one caller gets the run. */
     async run(discussionId: string) {
+      if ((await getDiscussion(discussionId)).status !== "queued") return;
+      // The discussion stays queued while the server wakes up, so nothing is lost if it does not.
+      await server?.ready();
       const queued = await getDiscussion(discussionId);
       if (queued.status !== "queued") return;
       const claimed = await move(queued, "running");

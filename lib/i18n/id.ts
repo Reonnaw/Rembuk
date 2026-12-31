@@ -311,6 +311,11 @@ export const id: Messages = {
     create: "Buat laporan",
   },
 
+  server: {
+    waking: "Server sedang dibangunkan. Ini bisa memakan waktu sekitar satu menit.",
+    unavailable: "Server belum bisa dihubungi. Coba lagi nanti.",
+  },
+
   activity: {
     title: "Yang sedang dikerjakan agen",
     status: { waiting: "Menunggu", working: "Bekerja", done: "Selesai", failed: "Gagal" },
@@ -574,6 +579,7 @@ export const id: Messages = {
     agentStatus: (status) => `Layanan agen menjawab dengan status ${status}.`,
     agentUnreachable: "Layanan agen tidak bisa dihubungi. Periksa koneksi kamu dan coba lagi.",
     agentFailed: "Agen melaporkan kesalahan.",
+    serverUnavailable: "Server belum bisa dihubungi. Coba lagi nanti.",
     listingFormat: "Format listing yang diterima tidak bisa dibaca REMBUK.",
     agentClosed: "Koneksi terputus sebelum agen selesai.",
     hashMismatch: "Hash dari browser dan server berbeda. Tidak ada yang didaftarkan.",

@@ -21,7 +21,7 @@ import { ArtworkImage, ArtworkOnEasel, WallLabel } from "./artwork";
 import { ListingCard } from "./listing-card";
 import { LoadState } from "./load-state";
 import { MarketNotes } from "./market-notes";
-import { useAction, useLoad, useStudio } from "./provider";
+import { useAction, useLoad, useServerState, useStudio } from "./provider";
 
 export function DiscussionRoom({ id }: { id: string }) {
   const { studio } = useStudio();
@@ -45,9 +45,11 @@ export function DiscussionRoom({ id }: { id: string }) {
     studio.run(id).catch((cause: unknown) => setRunError({ cause }));
   });
   const status = data?.discussion.status;
+  // Asks again when the artist retries after the server could not be reached.
+  const reachable = useServerState() !== "unavailable";
   useEffect(() => {
-    if (status === "queued") start();
-  }, [status]);
+    if (status === "queued" && reachable) start();
+  }, [status, reachable]);
 
   if (!data) return <LoadState what="discussion" error={error} retry={retry} />;
   const { discussion, artwork, messages, report } = data;

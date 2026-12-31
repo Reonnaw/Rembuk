@@ -4,8 +4,8 @@ The website calls the endpoints below on `NEXT_PUBLIC_API_URL`. The client is `l
 the types are in `lib/agents/types.ts` and `lib/domain/types.ts`. The service is in `backend/`, and its
 design is described in [ai-architecture.md](ai-architecture.md).
 
-The current client uses only `runs` and `reports`. Everything marked **new** can be added later without
-breaking it.
+The website uses everything below except `GET /v1/proposals/{id}`. After a reload it reads the newest
+proposal and the listings from Supabase, or from the browser in demo mode.
 
 ## Requests
 
@@ -145,7 +145,7 @@ Responds with JSON.
 - Decisions are not part of the response. Every recommendation starts undecided, whatever the API
   sends.
 
-## Listings (new)
+## Listings
 
 "Published" means a public page on REMBUK that opens without signing in. There is no payment and no
 outside marketplace.
@@ -197,7 +197,7 @@ The original stays private. `image_path` is null in demo mode.
 `payload.contact` is a link when it starts with `https://`, and an email address otherwise. Add
 `rel="nofollow noopener noreferrer"` to the link, and `mailto:` to the address.
 
-## GET /health (new)
+## GET /health
 
 Needs no token.
 

@@ -742,20 +742,22 @@ dijalankan di proyek Supabase mana pun**. Cara mengujinya ada di
 Satu karya hanya boleh punya satu listing terbit. Jika akun dihapus, baris listing ikut terhapus, tetapi
 file di `listing-images` perlu dibersihkan terpisah.
 
-## 10. Perubahan untuk tim frontend
+## 10. Bagian frontend
 
-Bahasa antarmuka, `language` di permintaan, dan `detail` pada respons gagal sudah dikerjakan (lihat
-`lib/i18n/`). Sisanya di bawah ini. Klien tetap berjalan tanpanya, tetapi usulan listing tidak terlihat.
-
-| Perubahan | Lokasi |
+| Bagian | Lokasi |
 | --- | --- |
-| Baca `steps`, `tool_call`, `tool_result`, `action_proposed` | `lib/agents/`, `lib/studio.ts`, `discussion-room.tsx` |
-| Cek `/health` dan tampilkan "server sedang dibangunkan" | `lib/agents/http.ts`, `discussion-room.tsx` |
-| Layar tinjau, isi harga dan kontak beserta `contact_notice`, setujui, terbitkan, dan tarik | Komponen baru |
-| Halaman publik `/listings/[id]`. `proxy.ts` tidak perlu diubah karena tidak menjaga rute ini. | Rute baru |
+| Bahasa antarmuka | `lib/i18n/` |
+| Rencana, status langkah, dan alat (`steps`, `tool_call`, `tool_result`) | `lib/domain/activity.ts`, `components/studio/activity.tsx` |
+| Kartu usulan: tinjau, ubah, setujui, terbitkan, tarik | `lib/listings.ts`, `components/studio/listing-card.tsx` |
+| Halaman publik `/listing/[id]`, tanpa login | `lib/public-listing.ts`, `app/listing/` |
+| Status `/health` | `lib/agents/health.ts`, `components/studio/server-status.tsx` |
 
-Jika seniman mengedit deskripsi produk di laporan, usulan listing tidak ikut berubah. Website perlu
-mengirim teks itu sebagai revisi.
+- Aktivitas agen hanya ada selama tab terbuka. Event alat tidak disimpan, jadi hilang setelah halaman
+  dimuat ulang. Pesan dan usulan tetap ada.
+- Listing yang ditarik atau tidak ada dijawab dengan status 200 dan tag `noindex`, karena Next.js sudah
+  mulai mengirim halaman sebelum hasilnya diketahui. Isi listing tidak ikut terkirim.
+- Dalam mode demo, usulan dan listing disimpan di browser. Halaman publiknya hanya terbuka di browser itu.
+- **Belum dibuat:** jika seniman mengedit deskripsi produk di laporan, usulan listing tidak ikut berubah.
 
 ## 11. Asumsi dan hal yang perlu diuji
 
