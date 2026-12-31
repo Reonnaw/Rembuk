@@ -325,6 +325,11 @@ export const en = {
     create: "Create the report",
   },
 
+  server: {
+    waking: "The server is waking up. This can take about a minute.",
+    unavailable: "The server cannot be reached. Try again later.",
+  },
+
   activity: {
     title: "What the agents are doing",
     status: { waiting: "Waiting", working: "Working", done: "Done", failed: "Failed" } as Record<
@@ -597,6 +602,7 @@ export const en = {
     agentStatus: (status: number) => `The agent service answered with status ${status}.`,
     agentUnreachable: "The agent service could not be reached. Check your connection and try again.",
     agentFailed: "The agents reported an error.",
+    serverUnavailable: "The server cannot be reached. Try again later.",
     listingFormat: "The listing came back in a format REMBUK cannot read.",
     agentClosed: "The connection closed before the agents finished.",
     hashMismatch:

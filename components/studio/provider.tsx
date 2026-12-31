@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { useText } from "@/components/language";
+import { createServerHealth, type ServerState } from "@/lib/agents/health";
 import { createHttpAgentApi } from "@/lib/agents/http";
 import { createListingApi } from "@/lib/agents/listings";
 import { createScriptedAgentApi } from "@/lib/agents/scripted";
@@ -51,6 +52,7 @@ function buildStudio(user: SessionUser): Studio {
           store: supabase ? createSupabaseListingStore(supabase) : createLocalListingStore(kv),
         }
       : undefined,
+    server: apiUrl ? createServerHealth(apiUrl) : null,
     web3: web3Service,
     serverHash: supabase ? serverHash : undefined,
   });
@@ -87,6 +89,16 @@ export function useStudio() {
 }
 
 const never = () => () => {};
+
+/** Whether the agent service answers. Always "ready" with the scripted agents. */
+export function useServerState(): ServerState {
+  const { server } = useStudio().studio;
+  return useSyncExternalStore(
+    server?.subscribe ?? never,
+    server?.state ?? (() => "ready"),
+    () => "unknown",
+  );
+}
 
 /**
  * Loads data for a key. With `live`, it loads again whenever the studio changes
