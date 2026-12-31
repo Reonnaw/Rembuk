@@ -6,9 +6,9 @@ REMBUK is a studio for independent artists. You bring an artwork, four AI specia
 with you, and you decide which of their recommendations to keep. Afterwards you can register a file
 fingerprint, issue a digital certificate and, if you want, prepare an NFT.
 
-This repository holds the website: the Next.js app, the Supabase schema and the client side of the
-API. The agent backend (FastAPI) and the Web3 module are separate and connect through the interfaces
-described below.
+This repository holds the website, the Supabase schema and the agent backend (FastAPI, in `backend/`).
+The backend still answers with labelled mock data. The Web3 module is separate and connects through the
+interface described below.
 
 ## Run it
 
@@ -38,15 +38,17 @@ The studio shows a notice while either part is in demo mode.
 
 ## Set up Supabase
 
-1. Create a project and run `supabase/migrations/0001_studio.sql` in the SQL editor, or with
-   `supabase db push`. It creates the tables, the policies and the private `artworks` bucket.
+1. Create a project and run the files in `supabase/migrations/` in order, in the SQL editor or with
+   `supabase db push`. They create the tables, the policies, the private `artworks` bucket and the public
+   `listing-images` bucket. Try new migrations on a development project first.
 2. Under Authentication, URL Configuration, set the site URL and add
    `https://your-domain/auth/callback**` to the redirect list. Add the localhost address for
    development.
 3. Put the project URL and the publishable key in `.env.local`, and in the Vercel project settings.
 
-The service role key is never used here. Every query runs with the artist's session, and Row Level
-Security limits it to their own rows.
+The website never uses the secret key. Every query runs with the artist's session, and Row Level Security
+limits it to their own rows. Only `backend/app/repository.py` uses the key, for the four tables from
+`0002_agent_backend.sql` and the `listing-images` bucket.
 
 - Each table carries `user_id`, and foreign keys include it. A row cannot point at another artist's
   artwork or discussion.
@@ -65,7 +67,8 @@ lib/studio.ts         runs discussions, reports, decisions and verification
 lib/store/            StudioStore: Supabase or in-browser
 lib/agents/           AgentApi: FastAPI client or scripted agents
 lib/web3/             Web3Service: simulated until the live module is connected
-supabase/migrations/  schema, policies, storage bucket
+supabase/migrations/  schema, policies, storage buckets
+backend/              FastAPI service: agents, proposals, publishing
 proxy.ts              session refresh and route protection
 ```
 
@@ -78,7 +81,8 @@ version, and decisions on older versions are closed.
 
 ## Connect the agent backend
 
-See [docs/api-contract.md](docs/api-contract.md) for the two endpoints.
+See [backend/README.md](backend/README.md) to run it, [docs/api-contract.md](docs/api-contract.md) for the
+endpoints, and [docs/ai-architecture.md](docs/ai-architecture.md) for the design (in Indonesian).
 
 ## Connect the Web3 module
 
