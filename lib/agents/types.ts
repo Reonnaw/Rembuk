@@ -1,3 +1,4 @@
+import type { PlanStep, ToolCall, ToolResult } from "@/lib/domain/activity";
 import type { ReportDraft } from "@/lib/domain/report";
 import type {
   AgentId,
@@ -20,7 +21,7 @@ export interface DiscussionInput {
 }
 
 export type DiscussionEvent =
-  | { type: "plan"; agents: AgentId[]; reason: string }
+  | { type: "plan"; agents: AgentId[]; reason: string; steps: PlanStep[] }
   | { type: "agent_started"; agent: AgentId }
   | {
       type: "message";
@@ -28,6 +29,8 @@ export type DiscussionEvent =
       body: string;
       market_notes: MarketNote[];
     }
+  | ({ type: "tool_call" } & ToolCall)
+  | ({ type: "tool_result" } & ToolResult)
   | { type: "done" };
 
 export interface AgentApi {

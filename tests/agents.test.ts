@@ -38,7 +38,7 @@ describe("agent API client", () => {
       'age","author":"lumi","body":"Hi"}\n\n{"type":"done"}',
     ]);
     expect(await collect("jwt")).toEqual([
-      { type: "plan", agents: ["lumi"], reason: "r" },
+      { type: "plan", agents: ["lumi"], reason: "r", steps: [] },
       { type: "message", author: "lumi", body: "Hi", market_notes: [] },
       { type: "done" },
     ]);

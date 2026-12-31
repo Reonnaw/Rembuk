@@ -12,9 +12,11 @@ import { Notice, buttonClass, inputClass } from "@/components/ui";
 import { AGENTS, AGENT_IDS } from "@/lib/domain/agents";
 import { readRoom } from "@/lib/domain/room";
 import type { AgentId, AgentMessage, Artwork, Discussion, Language } from "@/lib/domain/types";
+import { ServiceError } from "@/lib/agents/service";
 import { AppError, errorText } from "@/lib/errors";
 import { artworkTitle, formatTime } from "@/lib/format";
 import { languageOf } from "@/lib/i18n";
+import { AgentActivity } from "./activity";
 import { ArtworkImage, ArtworkOnEasel, WallLabel } from "./artwork";
 import { LoadState } from "./load-state";
 import { MarketNotes } from "./market-notes";
@@ -49,6 +51,7 @@ export function DiscussionRoom({ id }: { id: string }) {
   if (!data) return <LoadState what="discussion" error={error} retry={retry} />;
   const { discussion, artwork, messages, report } = data;
   const running = studio.isRunning(id);
+  const activity = studio.activity(id);
   const interrupted = discussion.status === "running" && !running;
 
   return (
@@ -62,32 +65,38 @@ export function DiscussionRoom({ id }: { id: string }) {
       />
 
       <div className="mt-10 grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
-        <section aria-labelledby={`${uid}-said`} className="min-w-0">
-          <h2 id={`${uid}-said`} className="text-2xl font-medium tracking-tight">
-            {text.said}
-          </h2>
-          <Timeline messages={messages} spokenIn={languageOf(discussion)} />
+        <div className="min-w-0">
+          {activity && <AgentActivity activity={activity} spokenIn={languageOf(discussion)} />}
+          <section aria-labelledby={`${uid}-said`}>
+            <h2 id={`${uid}-said`} className="text-2xl font-medium tracking-tight">
+              {text.said}
+            </h2>
+            <Timeline messages={messages} spokenIn={languageOf(discussion)} />
 
-          {(discussion.status === "failed" || interrupted) && (
-            <div className="mt-8 space-y-4">
-              <Notice tone={interrupted ? "neutral" : "error"}>
-                {interrupted
-                  ? text.interrupted
-                  : `${text.stopped} ${runError ? errorText(runError.cause, t) : ""}`}
-              </Notice>
-              <button
-                type="button"
-                onClick={() => {
-                  setRunError(null);
-                  studio.requeue(id).catch((cause: unknown) => setRunError({ cause }));
-                }}
-                className={buttonClass()}
-              >
-                {text.resume}
-              </button>
-            </div>
-          )}
-        </section>
+            {(discussion.status === "failed" || interrupted) && (
+              <div className="mt-8 space-y-4">
+                <Notice tone={interrupted ? "neutral" : "error"}>
+                  {interrupted
+                    ? text.interrupted
+                    : `${text.stopped} ${runError ? errorText(runError.cause, t) : ""}`}
+                  {runError?.cause instanceof ServiceError &&
+                    runError.cause.retryAfter &&
+                    ` ${text.retryAfter(runError.cause.retryAfter)}`}
+                </Notice>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRunError(null);
+                    studio.requeue(id).catch((cause: unknown) => setRunError({ cause }));
+                  }}
+                  className={buttonClass()}
+                >
+                  {text.resume}
+                </button>
+              </div>
+            )}
+          </section>
+        </div>
 
         <div className="min-w-0 space-y-10">
           {(discussion.status === "awaiting_artist" || discussion.status === "reported") && (
