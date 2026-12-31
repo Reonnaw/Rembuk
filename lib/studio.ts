@@ -18,6 +18,9 @@ import type {
 import { assertDiscussionMove, decide, type Decision } from "@/lib/domain/workflow";
 import { AppError } from "@/lib/errors";
 import { languageOf, messagesFor, type Messages } from "@/lib/i18n";
+import { createListingDesk } from "@/lib/listings";
+import type { ListingApi } from "@/lib/agents/listings";
+import type { ListingStore } from "@/lib/store/listings";
 import type { StudioStore } from "@/lib/store/types";
 import type { WalletConnection, Web3Service } from "@/lib/web3/types";
 
@@ -56,12 +59,15 @@ export function createStudio({
   agents,
   web3,
   serverHash,
+  listings,
 }: {
   store: StudioStore;
   agents: AgentApi;
   web3: Web3Service;
   /** Hashes the stored file on the server. Absent when files never leave the browser. */
   serverHash?: (artworkId: string) => Promise<string>;
+  /** Absent with the scripted agents, who never propose a listing. */
+  listings?: { api: ListingApi; store: ListingStore };
 }) {
   const listeners = new Set<() => void>();
   const working = new Map<string, AgentId | null>();
@@ -71,6 +77,8 @@ export function createStudio({
     version++;
     listeners.forEach((listener) => listener());
   };
+
+  const desk = listings ? createListingDesk({ ...listings, changed }) : null;
 
   async function need<T>(
     row: Promise<T | null>,
@@ -146,6 +154,7 @@ export function createStudio({
 
   return {
     store,
+    listings: desk,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
@@ -220,6 +229,8 @@ export function createStudio({
             discussion = { ...discussion, ...patch };
           } else if (event.type === "agent_started") {
             working.set(discussionId, event.agent);
+          } else if (event.type === "action_proposed") {
+            await desk?.propose(discussionId, event.proposal);
           } else if (event.type === "message") {
             await store.insert("agent_messages", {
               discussion_id: discussionId,

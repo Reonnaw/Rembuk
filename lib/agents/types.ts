@@ -1,4 +1,5 @@
 import type { PlanStep, ToolCall, ToolResult } from "@/lib/domain/activity";
+import type { Proposal } from "@/lib/domain/listing";
 import type { ReportDraft } from "@/lib/domain/report";
 import type {
   AgentId,
@@ -31,6 +32,7 @@ export type DiscussionEvent =
     }
   | ({ type: "tool_call" } & ToolCall)
   | ({ type: "tool_result" } & ToolResult)
+  | { type: "action_proposed"; proposal: Proposal }
   | { type: "done" };
 
 export interface AgentApi {
