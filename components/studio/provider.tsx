@@ -11,11 +11,14 @@ import {
 } from "react";
 import { useText } from "@/components/language";
 import { createHttpAgentApi } from "@/lib/agents/http";
+import { createListingApi } from "@/lib/agents/listings";
 import { createScriptedAgentApi } from "@/lib/agents/scripted";
+import { createSender } from "@/lib/agents/service";
 import type { SessionUser } from "@/lib/auth";
 import { AppError, errorText } from "@/lib/errors";
 import { apiUrl, supabaseEnv } from "@/lib/env";
 import { browserKeyValue, createLocalStore } from "@/lib/store/local";
+import { createLocalListingStore, createSupabaseListingStore } from "@/lib/store/listings";
 import { createSupabaseStore } from "@/lib/store/supabase";
 import { createStudio, type Studio } from "@/lib/studio";
 import { createClient } from "@/lib/supabase/client";
@@ -37,9 +40,17 @@ function buildStudio(user: SessionUser): Studio {
   const supabase = supabaseEnv && createClient();
   const accessToken = async () =>
     (await supabase?.auth.getSession())?.data.session?.access_token ?? null;
+  const kv = browserKeyValue();
+  const send = apiUrl ? createSender(apiUrl, accessToken) : null;
   return createStudio({
-    store: supabase ? createSupabaseStore(supabase, user.id) : createLocalStore(browserKeyValue()),
-    agents: apiUrl ? createHttpAgentApi(apiUrl, accessToken) : createScriptedAgentApi(),
+    store: supabase ? createSupabaseStore(supabase, user.id) : createLocalStore(kv),
+    agents: send ? createHttpAgentApi(send) : createScriptedAgentApi(),
+    listings: send
+      ? {
+          api: createListingApi(send),
+          store: supabase ? createSupabaseListingStore(supabase) : createLocalListingStore(kv),
+        }
+      : undefined,
     web3: web3Service,
     serverHash: supabase ? serverHash : undefined,
   });
@@ -131,5 +142,11 @@ export function useAction() {
     }
   }
 
-  return { pending, error: failure && errorText(failure.cause, t), run };
+  return {
+    pending,
+    error: failure && errorText(failure.cause, t),
+    cause: failure?.cause,
+    clear: () => setFailure(null),
+    run,
+  };
 }

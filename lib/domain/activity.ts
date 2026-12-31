@@ -45,6 +45,7 @@ export type ActivityEvent =
   | { type: "message"; author: string }
   | ({ type: "tool_call" } & ToolCall)
   | ({ type: "tool_result" } & ToolResult)
+  | { type: "action_proposed" }
   | { type: "done" }
   | { type: "failed" };
 
@@ -86,6 +87,8 @@ export function updateActivity(
           call.call_id === event.call_id ? { ...call, result: event } : call,
         ),
       };
+    case "action_proposed":
+      return activity;
     case "done":
       return { ...activity, live: false };
     case "failed":

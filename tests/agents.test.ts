@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHttpAgentApi, parseEvent } from "@/lib/agents/http";
+import { createSender } from "@/lib/agents/service";
 import { measurePixels } from "@/lib/agents/measure";
 import type { DiscussionInput } from "@/lib/agents/types";
 
@@ -24,7 +25,7 @@ function respond(chunks: string[], status = 200) {
 
 async function collect(token: string | null = null) {
   const events = [];
-  const api = createHttpAgentApi("https://api.test", async () => token);
+  const api = createHttpAgentApi(createSender("https://api.test", async () => token));
   for await (const event of api.runDiscussion(input)) events.push(event);
   return events;
 }

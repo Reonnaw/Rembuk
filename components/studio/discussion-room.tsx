@@ -18,6 +18,7 @@ import { artworkTitle, formatTime } from "@/lib/format";
 import { languageOf } from "@/lib/i18n";
 import { AgentActivity } from "./activity";
 import { ArtworkImage, ArtworkOnEasel, WallLabel } from "./artwork";
+import { ListingCard } from "./listing-card";
 import { LoadState } from "./load-state";
 import { MarketNotes } from "./market-notes";
 import { useAction, useLoad, useStudio } from "./provider";
@@ -96,6 +97,7 @@ export function DiscussionRoom({ id }: { id: string }) {
               </div>
             )}
           </section>
+          <ListingCard discussion={discussion} artwork={artwork} running={running} />
         </div>
 
         <div className="min-w-0 space-y-10">

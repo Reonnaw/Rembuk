@@ -1,8 +1,9 @@
 import { AppError } from "@/lib/errors";
 import { isAgentId } from "@/lib/domain/agents";
+import { parseProposal } from "@/lib/domain/listing";
 import { parseMarketNotes } from "@/lib/domain/market";
 import type { PlanStep } from "@/lib/domain/activity";
-import { createSender, serviceError } from "./service";
+import { serviceError, type Send } from "./service";
 import type { AgentApi, DiscussionEvent } from "./types";
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
@@ -66,6 +67,10 @@ export function parseEvent(line: string): DiscussionEvent | null {
         summary: text(raw.summary),
         cached: raw.cached === true,
       };
+    case "action_proposed": {
+      const proposal = parseProposal(raw.proposal);
+      return proposal && { type: "action_proposed", proposal };
+    }
     case "error":
       throw serviceError(raw) ?? new AppError((t) => t.agentFailed);
     case "done":
@@ -94,12 +99,7 @@ async function* lines(body: ReadableStream<Uint8Array>) {
 }
 
 /** Client for the FastAPI service. The contract is described in docs/api-contract.md. */
-export function createHttpAgentApi(
-  baseUrl: string,
-  accessToken: () => Promise<string | null>,
-): AgentApi {
-  const send = createSender(baseUrl, accessToken);
-
+export function createHttpAgentApi(send: Send): AgentApi {
   return {
     async *runDiscussion(input) {
       const path = `/v1/discussions/${input.discussion.id}/runs`;
