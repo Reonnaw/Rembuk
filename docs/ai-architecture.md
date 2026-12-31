@@ -482,7 +482,7 @@ Contoh aliran:
   "$id": "ActionProposal",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "action", "status", "payload", "payload_hash", "price_range", "expires_at"],
+  "required": ["id", "action", "status", "payload", "payload_hash", "price_range", "expires_at", "contact_notice"],
   "properties": {
     "id": { "type": "string", "format": "uuid" },
     "action": { "const": "publish_listing" },
@@ -490,7 +490,7 @@ Contoh aliran:
     "payload": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["artwork_id", "image_sha256", "language", "artist_name", "is_mock", "title", "description", "tags", "product_type", "license", "price"],
+      "required": ["artwork_id", "image_sha256", "language", "artist_name", "is_mock", "title", "description", "tags", "product_type", "license", "price", "contact"],
       "properties": {
         "artwork_id": { "type": "string", "format": "uuid" },
         "image_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
@@ -510,17 +510,19 @@ Contoh aliran:
             "amount": { "type": "string", "pattern": "^[0-9]{1,12}(\\.[0-9]{1,2})?$" },
             "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
           }
-        }
+        },
+        "contact": { "type": ["string", "null"], "maxLength": 300 }
       }
     },
     "payload_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
     "price_range": { "type": ["object", "null"] },
-    "expires_at": { "type": "string", "format": "date-time" }
+    "expires_at": { "type": "string", "format": "date-time" },
+    "contact_notice": { "type": "string" }
   }
 }
 ```
 
-`price` selalu `null` pada usulan dari agen. `price_range` hanya informasi dan bukan bagian dari isi
+`price` dan `contact` selalu `null` pada usulan dari agen. `price_range` hanya informasi dan bukan bagian dari isi
 yang disetujui. `artist_name` awalnya diambil dari profil. `is_mock` dan `image_sha256` tidak bisa diedit.
 
 ## 6. Anggaran, kuota, dan durasi
@@ -645,6 +647,10 @@ mencatat URL lengkap, termasuk signed URL.
 **Pengaman konfigurasi.** `APP_ENV=production` menolak mode demo dan agen tiruan. Mode demo menolak
 konfigurasi Supabase.
 
+**Agen tiruan.** `MOCK_AGENTS` memilih bagian yang tiruan, satu per satu. Teks agen tiruan selalu berlabel.
+Agen asli yang membaca hasil tiruan mendapat catatan tambahan pada pesannya, dan `is_mock` pada listing
+bernilai `true` jika ada bagian mana pun yang tiruan.
+
 **Bahasa.** Kolom `discussions.language` adalah acuan, dan klien tidak punya izin mengubahnya. Field
 `language` pada permintaan dipakai jika kolom itu tidak tersedia. Jika keduanya kosong, dipakai `id`.
 
@@ -661,7 +667,7 @@ sequenceDiagram
   B->>D: Simpan usulan: payload dan hash
   B-->>W: action_proposed
   W->>A: Tampilkan isi lengkap
-  A->>W: Isi harga atau ubah teks
+  A->>W: Isi harga dan kontak, atau ubah teks
   W->>B: POST /v1/proposals/{id}/revisions
   B->>D: Tutup usulan lama, simpan usulan baru
   B-->>W: Usulan baru dengan hash baru
@@ -685,12 +691,23 @@ Cara mencegah isi berubah setelah disetujui:
 2. Hash adalah SHA-256 dari JSON kanonis: key terurut, UTF-8, teks dinormalisasi NFC, tanpa float.
 3. Database tidak memberi izin mengubah kolom `payload`, termasuk kepada backend.
 4. Endpoint penerbitan tidak menerima isi. Isinya disalin dari baris yang disetujui.
-5. Transaksi mengunci baris, lalu memeriksa pemilik, status, hash, masa berlaku, dan harga.
+5. Transaksi mengunci baris, lalu memeriksa pemilik, status, hash, masa berlaku, harga, dan kontak.
 6. `proposal_id` unik di `listings`, jadi permintaan ganda mengembalikan listing yang sama.
 7. File asli harus cocok dengan `image_sha256` yang disetujui.
 
 Usulan berlaku 7 hari, dan persetujuan berlaku 24 jam. Runner agen tidak punya akses ke modul
 penerbitan. Menerima rekomendasi di laporan **bukan** persetujuan untuk menerbitkan.
+
+### Kontak seniman
+
+Kontak adalah satu tautan `https` atau satu alamat email, bagian dari isi yang dikunci saat disetujui.
+Tanpa kontak, persetujuan ditolak dengan `contact_missing`, dan database memeriksanya lagi saat terbit.
+
+- Agen tidak bisa mengisinya: skema keluaran Kavi tidak punya field itu dan menolak field tambahan.
+- Backend juga tidak menyalin email akun, karena seniman mungkin tidak ingin alamat itu terbuka.
+- Setiap usulan membawa `contact_notice`, keterangan bahwa kontak akan terlihat publik. Website wajib
+  menampilkannya sebelum persetujuan.
+- Draf baru dari Kavi memulai kontak dan harga dari kosong lagi.
 
 ### Gambar di halaman publik
 
@@ -711,7 +728,8 @@ terbuka dari cache sekitar 5 menit, dan backend tidak bisa menghapus gambar yang
 
 Migrasinya ada di
 [`supabase/migrations/0002_agent_backend.sql`](../supabase/migrations/0002_agent_backend.sql) dan **belum
-dijalankan di proyek Supabase mana pun**.
+dijalankan di proyek Supabase mana pun**. Cara mengujinya ada di
+[`supabase/tests/`](../supabase/tests/README.md).
 
 | Tabel atau kolom | Isi | Klien | Publik |
 | --- | --- | --- | --- |
@@ -736,13 +754,12 @@ dan usulan listing tidak terlihat.
 | Baca `steps`, `tool_call`, `tool_result`, `action_proposed` | `lib/agents/`, `lib/studio.ts`, `discussion-room.tsx` |
 | Tampilkan `detail` dari respons HTTP yang gagal. Sekarang hanya nomor status yang tampil. | `lib/agents/http.ts` |
 | Cek `/health` dan tampilkan "server sedang dibangunkan" | `lib/agents/http.ts`, `discussion-room.tsx` |
-| Layar tinjau, isi harga, setujui, terbitkan, dan tarik | Komponen baru |
+| Layar tinjau, isi harga dan kontak beserta `contact_notice`, setujui, terbitkan, dan tarik | Komponen baru |
 | Halaman publik `/listings/[id]`. `proxy.ts` tidak perlu diubah karena tidak menjaga rute ini. | Rute baru |
 | Terjemahkan antarmuka, termasuk judul laporan dan `LIMITATIONS` | `lib/domain/`, komponen |
 
 Jika seniman mengedit deskripsi produk di laporan, usulan listing tidak ikut berubah. Website perlu
-mengirim teks itu sebagai revisi. Halaman publik juga belum punya cara menghubungi seniman, karena
-rancangan ini tidak menyimpan kontak.
+mengirim teks itu sebagai revisi.
 
 ## 11. Asumsi dan hal yang perlu diuji
 

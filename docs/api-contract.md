@@ -86,7 +86,7 @@ The new events and fields in full:
 {"type":"plan","agents":["lumi"],"reason":"Lumi describes the work.","steps":[{"id":"lumi","agent":"lumi","task":"Describe the work.","tools":["read_image"],"depends_on":[]}]}
 {"type":"tool_call","call_id":"t1","step_id":"nara","agent":"nara","tool":"web_search","input":{"query":"sea illustration print","language":"en","round":1}}
 {"type":"tool_result","call_id":"t1","agent":"nara","tool":"web_search","status":"ok","summary":"4 listings with an asking price.","result_count":4,"cached":false}
-{"type":"action_proposed","agent":"kavi","proposal":{"id":"9b2f0c1e-0000-4000-8000-000000000000","action":"publish_listing","status":"proposed","payload":{"artwork_id":"33333333-3333-3333-3333-333333333333","image_sha256":"0000000000000000000000000000000000000000000000000000000000000000","language":"en","artist_name":"Ayu","title":"Low Tide","description":"...","tags":["sea"],"product_type":"print","license":"Personal use only.","price":null,"is_mock":false},"payload_hash":"0000000000000000000000000000000000000000000000000000000000000000","price_range":null,"expires_at":"2026-01-08T09:00:00Z"}}
+{"type":"action_proposed","agent":"kavi","proposal":{"id":"9b2f0c1e-0000-4000-8000-000000000000","action":"publish_listing","status":"proposed","payload":{"artwork_id":"33333333-3333-3333-3333-333333333333","image_sha256":"0000000000000000000000000000000000000000000000000000000000000000","language":"en","artist_name":"Ayu","title":"Low Tide","description":"...","tags":["sea"],"product_type":"print","license":"Personal use only.","price":null,"contact":null,"is_mock":false},"payload_hash":"0000000000000000000000000000000000000000000000000000000000000000","price_range":null,"expires_at":"2026-01-08T09:00:00Z","contact_notice":"This contact will be public on the listing page. Anyone can see and save it."}}
 {"type":"error","detail":"The AI service is busy or unavailable.","code":"llm_unavailable","retryable":true,"retry_after_s":60}
 ```
 
@@ -152,7 +152,7 @@ outside marketplace.
 | Endpoint | Body | Result |
 | --- | --- | --- |
 | `GET /v1/proposals/{id}` | None | The proposal |
-| `POST /v1/proposals/{id}/revisions` | Any of `artist_name`, `title`, `description`, `tags`, `product_type`, `license`, `price` | `201` and a **new** proposal with a new hash |
+| `POST /v1/proposals/{id}/revisions` | Any of `artist_name`, `title`, `description`, `tags`, `product_type`, `license`, `price`, `contact` | `201` and a **new** proposal with a new hash |
 | `POST /v1/proposals/{id}/approve` | `payload_hash` | The proposal, `approved` |
 | `POST /v1/proposals/{id}/reject` | None | The proposal, `rejected` |
 | `POST /v1/listings` | `proposal_id`, `payload_hash` | The listing |
@@ -162,6 +162,11 @@ outside marketplace.
   version on screen.
 - Agents never set a price. The artist adds one with a revision:
   `{"price": {"amount": "150000", "currency": "IDR"}}`.
+- The artist also adds `contact` with a revision: exactly one `https://` link or one email address.
+  Without it, approving fails with `contact_missing`. It is part of the locked content. Neither the agents
+  nor the backend fill it in, so do not suggest the account's email without asking.
+- Show `contact_notice` next to the contact field **before** the artist approves. It says that the contact
+  becomes public, in the language of the listing.
 - Every revision closes the previous version, including its approval. After a `409` with
   `proposal_changed`, load the newest proposal from `action_proposals` and show it again.
 - An approval is valid for 24 hours. Publishing twice returns the same listing.
@@ -188,13 +193,18 @@ withdrawn listing disappears at once. The image is a reduced copy in a public bu
 
 The original stays private. `image_path` is null in demo mode.
 
+`payload.contact` is a link when it starts with `https://`, and an email address otherwise. Add
+`rel="nofollow noopener noreferrer"` to the link, and `mailto:` to the address.
+
 ## GET /health (new)
 
 Needs no token.
 
 ```json
-{ "status": "ready", "service": "rembuk-backend", "mock_agents": true }
+{ "status": "ready", "service": "rembuk-backend", "mock_agents": true, "mocked": ["nara", "kavi"] }
 ```
+
+`mock_agents` is true when at least one part is a mock. `mocked` names them.
 
 On Render's free plan the service sleeps after 15 minutes without traffic and needs about a minute to
 start. A sleeping service cannot report that itself, so the website works it out:
@@ -227,7 +237,7 @@ The body is new. `detail` is written for the artist, in the language of the disc
 | --- | --- |
 | 401 | `unauthorized` |
 | 404 | `not_found`, also for items that belong to someone else |
-| 409 | `run_in_progress`, `proposal_changed`, `not_approved`, `price_missing`, `listing_exists`, `image_changed` |
+| 409 | `run_in_progress`, `proposal_changed`, `not_approved`, `price_missing`, `contact_missing`, `listing_exists`, `image_changed` |
 | 413, 422 | `request_too_large`, `invalid_request` |
 | 500 to 504 | `internal_error`, `image_unavailable`, `preview_not_removed`, `storage_unavailable` |
 

@@ -7,7 +7,7 @@ with you, and you decide which of their recommendations to keep. Afterwards you 
 fingerprint, issue a digital certificate and, if you want, prepare an NFT.
 
 This repository holds the website, the Supabase schema and the agent backend (FastAPI, in `backend/`).
-The backend still answers with labelled mock data. The Web3 module is separate and connects through the
+The backend answers with labelled mock data until the agents are written. The Web3 module is separate and connects through the
 interface described below.
 
 ## Run it
@@ -40,7 +40,8 @@ The studio shows a notice while either part is in demo mode.
 
 1. Create a project and run the files in `supabase/migrations/` in order, in the SQL editor or with
    `supabase db push`. They create the tables, the policies, the private `artworks` bucket and the public
-   `listing-images` bucket. Try new migrations on a development project first.
+   `listing-images` bucket. Try new migrations on a development project first, after running the
+   [migration tests](supabase/tests/README.md).
 2. Under Authentication, URL Configuration, set the site URL and add
    `https://your-domain/auth/callback**` to the redirect list. Add the localhost address for
    development.
