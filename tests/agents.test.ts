@@ -3,7 +3,7 @@ import { createHttpAgentApi, parseEvent } from "@/lib/agents/http";
 import { measurePixels } from "@/lib/agents/measure";
 import type { DiscussionInput } from "@/lib/agents/types";
 
-const input = { discussion: { id: "d1" } } as DiscussionInput;
+const input = { language: "id", discussion: { id: "d1" } } as DiscussionInput;
 
 function respond(chunks: string[], status = 200) {
   const fetch = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => {
@@ -45,11 +45,14 @@ describe("agent API client", () => {
     const [url, init] = fetch.mock.calls[0];
     expect(url).toBe("https://api.test/v1/discussions/d1/runs");
     expect(init.headers).toMatchObject({ Authorization: "Bearer jwt" });
+    expect(JSON.parse(String(init.body)).language).toBe("id");
   });
 
   it("fails on an error status, an error event and a cut connection", async () => {
     respond([], 503);
     await expect(collect()).rejects.toThrow("503");
+    respond(['{"detail":"Sesi ini masih berjalan.","code":"run_in_progress"}'], 409);
+    await expect(collect()).rejects.toThrow("Sesi ini masih berjalan.");
     respond(['{"type":"error","detail":"Model unavailable"}\n']);
     await expect(collect()).rejects.toThrow("Model unavailable");
     respond(['{"type":"agent_started","agent":"lumi"}\n']);

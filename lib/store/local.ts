@@ -1,3 +1,4 @@
+import { AppError } from "@/lib/errors";
 import type { StudioStore, TableName, Tables } from "./types";
 
 /** `update` must be atomic: two tabs share the same data. */
@@ -41,7 +42,7 @@ export function browserKeyValue(): KeyValue {
       const kv = tx.objectStore("kv");
       const done = new Promise<void>((resolve, reject) => {
         tx.oncomplete = () => resolve();
-        tx.onabort = () => reject(tx.error ?? new Error("The browser could not save your work."));
+        tx.onabort = () => reject(tx.error ?? new AppError((t) => t.browserSave));
       });
       kv.put(change(await settled(kv.get(key))), key);
       await done;
@@ -69,7 +70,7 @@ export function createLocalStore(kv: KeyValue, userId = "demo"): StudioStore {
 
   const readImage = async (path: string) => {
     const blob = await kv.get<Blob>(path);
-    if (!blob) throw new Error("The artwork file is missing from this browser.");
+    if (!blob) throw new AppError((t) => t.fileMissing);
     return blob;
   };
 

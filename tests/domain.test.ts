@@ -106,6 +106,11 @@ describe("follow-up routing", () => {
   it("prefers named agents, then topic, then whoever is present", () => {
     expect(routeFollowUp("What price?", ["rana", "lumi"], ["lumi"])).toEqual(["lumi", "rana"]);
     expect(routeFollowUp("What price would buyers pay?", [], ["lumi"])).toEqual(["nara", "kavi"]);
+    expect(routeFollowUp("Berapa harga yang pantas untuk pembeli?", [], ["lumi"])).toEqual([
+      "nara",
+      "kavi",
+    ]);
+    expect(routeFollowUp("The artist agrees", [], ["lumi"])).toEqual(["lumi"]);
     expect(routeFollowUp("Hello", [], ["lumi", "rana"])).toEqual(["lumi", "rana"]);
   });
 });

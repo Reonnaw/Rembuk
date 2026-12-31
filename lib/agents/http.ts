@@ -1,6 +1,11 @@
+import { AppError } from "@/lib/errors";
 import { isAgentId } from "@/lib/domain/agents";
 import { parseMarketNotes } from "@/lib/domain/market";
 import type { AgentApi, DiscussionEvent, DiscussionInput } from "./types";
+
+/** The service writes `detail` for the artist, in the language of the discussion. */
+const failure = (detail: unknown) =>
+  typeof detail === "string" && detail.trim() ? new AppError(() => detail) : null;
 
 /** Reads one NDJSON line. Unknown event types are skipped so the backend can add new ones. */
 export function parseEvent(line: string): DiscussionEvent | null {
@@ -24,7 +29,7 @@ export function parseEvent(line: string): DiscussionEvent | null {
         market_notes: parseMarketNotes(raw.market_notes),
       };
     case "error":
-      throw new Error(typeof raw.detail === "string" ? raw.detail : "The agents reported an error.");
+      throw failure(raw.detail) ?? new AppError((t) => t.agentFailed);
     case "done":
       return { type: "done" };
     default:
@@ -65,9 +70,12 @@ export function createHttpAgentApi(
         ...(token && { Authorization: `Bearer ${token}` }),
       },
       body: JSON.stringify(input),
+    }).catch(() => {
+      throw new AppError((t) => t.agentUnreachable);
     });
     if (!response.ok) {
-      throw new Error(`The agent service answered with status ${response.status}.`);
+      const body = await response.json().catch(() => null);
+      throw failure(body?.detail) ?? new AppError((t) => t.agentStatus(response.status));
     }
     return response;
   }
@@ -83,7 +91,7 @@ export function createHttpAgentApi(
           if (event?.type === "done") return;
         }
       }
-      throw new Error("The connection closed before the agents finished.");
+      throw new AppError((t) => t.agentClosed);
     },
     async createReport(input) {
       const path = `/v1/discussions/${input.discussion.id}/reports`;

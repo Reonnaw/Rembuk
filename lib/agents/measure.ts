@@ -1,3 +1,5 @@
+export type Focus = (typeof AREAS)[number];
+
 /** Plain pixel statistics. No model is involved, so every number here is a real measurement. */
 export interface ImageMeasure {
   /** Mean luminance, 0 to 100. */
@@ -6,8 +8,8 @@ export interface ImageMeasure {
   contrast: number;
   /** Mean red minus mean blue, -100 to 100. */
   warmth: number;
-  /** The part of the frame with the most local contrast, for example "upper left". */
-  focus: string;
+  /** The part of the frame with the most local contrast. */
+  focus: Focus;
   /** How many of the nine areas are nearly flat. */
   quietAreas: number;
 }
@@ -20,7 +22,7 @@ const AREAS = [
   "upper left", "top", "upper right",
   "left", "center", "right",
   "lower left", "bottom", "lower right",
-];
+] as const;
 
 function spread(values: number[]) {
   const mean = values.reduce((sum, v) => sum + v, 0) / values.length;

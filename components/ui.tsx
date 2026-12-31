@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useText } from "@/components/language";
 
 const BUTTON = {
   primary: "border border-accent bg-accent text-on-accent hover:opacity-90",
@@ -30,11 +31,12 @@ export function Field({
   optional?: boolean;
   children: ReactNode;
 }) {
+  const { t } = useText();
   return (
     <div className="space-y-1.5">
       <label htmlFor={id} className="block text-sm font-medium">
         {label}
-        {optional && <span className="font-normal text-muted"> (optional)</span>}
+        {optional && <span className="font-normal text-muted"> {t.optional}</span>}
       </label>
       {hint && (
         <p id={`${id}-hint`} className="text-sm text-muted">

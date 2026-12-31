@@ -1,12 +1,13 @@
-import type { Metadata } from "next";
 import { AuthForm } from "@/components/auth-form";
+import { getText, pageTitle } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "Sign in" };
+export const generateMetadata = pageTitle("login");
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  const { auth } = await getText();
   return (
     <>
-      <h1 className="mb-8 text-3xl font-medium tracking-tight">Enter your studio</h1>
+      <h1 className="mb-8 text-3xl font-medium tracking-tight">{auth.loginTitle}</h1>
       <AuthForm mode="login" />
     </>
   );

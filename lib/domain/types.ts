@@ -1,5 +1,8 @@
 // Field names match the Postgres columns in supabase/migrations, so rows need no mapping.
 
+/** Language of the interface and of a discussion. */
+export type Language = "id" | "en";
+
 export type AgentId = "lumi" | "rana" | "nara" | "kavi";
 export type Author = AgentId | "orchestrator" | "artist";
 
@@ -42,6 +45,11 @@ export interface Discussion {
   /** Agents the Orchestrator has called so far. Empty until the first plan arrives. */
   agents: AgentId[];
   plan_reason: string | null;
+  /**
+   * Set once when the discussion starts, because agents answer in it. Missing on demo discussions
+   * saved before the choice existed. Read it with languageOf().
+   */
+  language?: Language;
   created_at: string;
 }
 
