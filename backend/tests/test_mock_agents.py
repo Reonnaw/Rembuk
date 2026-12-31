@@ -1,7 +1,7 @@
 """Mixing real and mock agents with MOCK_AGENTS."""
 
 import pytest
-from conftest import DISCUSSION, body, run
+from conftest import run
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
@@ -97,9 +97,6 @@ def test_an_unfinished_agent_fails_honestly_and_names_itself_in_the_log(monkeypa
         raise NotImplementedError("Lumi.run")
 
     monkeypatch.setattr(Lumi, "run", unfinished)
-    with TestClient(create_app(settings(without("lumi", "report")))) as client:
+    with TestClient(create_app(settings(without("lumi")))) as client:
         assert run(client)[-1]["code"] == "internal_error"
-        report = client.post(f"/v1/discussions/{DISCUSSION}/reports", json=body())
-    assert report.json()["code"] == "internal_error"
     assert "Lumi.run" in caplog.text
-    assert "StructuredReport.build" in caplog.text

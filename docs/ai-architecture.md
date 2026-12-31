@@ -1,6 +1,6 @@
 # Arsitektur backend AI REMBUK
 
-Status: **disetujui, kerangka tersedia di `backend/`**. Prompt dan logika inti agen belum ditulis.
+Status: **disetujui dan dibangun di `backend/`**. Semua agen dan laporan berjalan dengan `MOCK_AGENTS=false`.
 Kontrak untuk frontend ada di [api-contract.md](api-contract.md).
 
 Angka kuota diperiksa pada 31 Desember 2026. Angka token adalah batas yang ditetapkan sebelum prompt
@@ -73,12 +73,12 @@ Interface yang bisa diganti:
 
 | Interface | Implementasi awal | Metode |
 | --- | --- | --- |
-| `LLMProvider` | `GroqProvider` (TODO) | `complete(model, prompt, schema, max_output_tokens)` |
-| `LLM` | `LLMGateway` (TODO) | `structured(step, prompt, output)` |
-| `SearchProvider` | `TavilyProvider` (TODO) | `search(query, language, max_results)` |
+| `LLMProvider` | `GroqProvider` | `complete(model, prompt, schema, max_output_tokens)` |
+| `LLM` | `LLMGateway` | `structured(step, prompt, output)` |
+| `SearchProvider` | `TavilyProvider` | `search(query, language, max_results)` |
 | `Repository` | `SupabaseRepository`, `MemoryRepository` | Hasil agen, usulan, listing, cache |
 | `UserData` | `SupabaseUserData`, `DemoUserData` | Diskusi dan gambar milik seniman |
-| `Planner`, `Agent` | Kelas di `app/agents/` (TODO), agen tiruan | `plan(...)`, `run(...)` |
+| `Planner`, `Agent` | Kelas di `app/agents/`, agen tiruan | `plan(...)`, `run(...)` |
 
 `MemoryRepository` dipakai untuk tes dan mode demo. Isinya hilang saat proses berhenti.
 
@@ -214,7 +214,7 @@ Aturannya:
    adalah kuartil 1 sampai kuartil 3.
 5. Mata uang tidak dikonversi, karena tidak ada sumber kurs dalam rancangan ini.
 6. Jika kurang dari 3, setiap referensi tetap tampil dengan harga dan tautannya, tanpa kisaran.
-7. Teks Kavi yang memuat jumlah uang harus ditolak (TODO 4).
+7. Teks Kavi yang memuat jumlah uang ditolak.
 
 Teksnya selalu menyebut "harga penawaran" dan "bukan harga terjual". Harga listing hanya diisi oleh
 seniman.
@@ -578,7 +578,7 @@ Pesan lanjutan, perbaikan, dan pemakaian cadangan mengurangi angka itu.
 
 ### Urutan panggilan LLM
 
-Kebijakan ini ditulis di TODO 1b dan belum dijalankan kode.
+Kebijakan ini dijalankan `app/llm/gateway.py`.
 
 1. Gateway memeriksa sisa kuota model dalam jendela 60 detik sebelum memanggil.
 2. Untuk `429` dengan `Retry-After` sampai 10 detik, backend menunggu lalu mencoba sekali lagi.
@@ -769,7 +769,7 @@ mengirim teks itu sebagai revisi.
 3. Batas keluaran gpt-oss termasuk token penalaran. Ukur apakah 900 dan 1.200 token cukup untuk bahasa
    Indonesia.
 4. Usulan listing hanya dibuat jika Kavi mengisi `listing_draft` dan jenis produk diketahui.
-5. Diskusi tanpa `agent_results` tetap mendapat laporan dari teks pesan, tanpa rekomendasi (TODO 5).
+5. Diskusi tanpa `agent_results` tetap mendapat laporan dari teks pesan, tanpa rekomendasi.
 
 ## Sumber
 

@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from app.agents.base import SessionContext, Team
 from app.agents.kavi import Kavi
 from app.agents.lumi import Lumi
+from app.agents.mock import MODEL as MOCK
 from app.agents.mock import mock_team
 from app.agents.nara import Nara
 from app.agents.orchestrator import Orchestrator
@@ -225,7 +226,11 @@ def add_routes(app: FastAPI, settings: Settings) -> None:
             error.language = session.language
             raise
         results = {r.agent: RESULT_TYPES[r.agent].model_validate(r.data) for r in rows}
-        return state.report.build(session, results)
+        # Rows are oldest first, so the newest row of each agent decides.
+        mocked = {
+            agent for agent, model in {r.agent: r.model for r in rows}.items() if model == MOCK
+        }
+        return state.report.build(session, results, mocked)
 
     @app.get("/v1/proposals/{proposal_id}")
     async def get_proposal(proposal_id: UUID, user: User) -> ActionProposal:
