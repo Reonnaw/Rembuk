@@ -42,6 +42,8 @@ class Publishing:
             raise ApiError("proposal_changed")
         if proposal.payload.price is None:
             raise ApiError("price_missing")
+        if proposal.payload.contact is None:
+            raise ApiError("contact_missing")
         return await self._repository.approve_proposal(user, proposal_id, expected_hash)
 
     async def publish(self, user: AuthedUser, proposal_id: str, expected_hash: str) -> Listing:

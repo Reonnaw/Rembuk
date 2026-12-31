@@ -39,22 +39,31 @@ SERVICE = "rembuk-backend"
 MAX_BODY = 2 * 1024 * 1024
 MAX_DEMO_BODY = 15 * 1024 * 1024  # demo mode sends the image inside the request
 
+log = logging.getLogger("rembuk")
+
 # httpx logs full URLs, and a signed image URL contains a token.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
-def real_team(settings: Settings, http: httpx.AsyncClient, repository: Repository) -> Team:
-    # TODO(6): remove this guard when TODO 1 to 5 are done.
-    raise RuntimeError("The real agents are not implemented yet. Set MOCK_AGENTS=true.")
+def build_team(settings: Settings, http: httpx.AsyncClient, repository: Repository) -> Team:
+    """Real agents, except for the ones named in MOCK_AGENTS."""
     llm = LLMGateway(settings, GroqProvider(settings, http))
     search = TavilyProvider(settings, http)
-    return Team(
+    real = Team(
         Orchestrator(settings.orchestrator_model, llm),
         {
             "lumi": Lumi(settings.lumi_model, llm),
             "rana": Rana(settings.rana_model, llm),
             "nara": Nara(settings.nara_model, llm, search, repository),
             "kavi": Kavi(settings.kavi_model, llm),
+        },
+    )
+    mock = mock_team()
+    return Team(
+        mock.planner if "orchestrator" in settings.mocked else real.planner,
+        {
+            name: mock.agents[name] if name in settings.mocked else agent
+            for name, agent in real.agents.items()
         },
     )
 
@@ -78,13 +87,11 @@ def create_app(
                 state.user_data = SupabaseUserData(
                     settings.supabase_url, settings.supabase_publishable_key, http
                 )
-            mock = settings.mock_agents
-            state.report = MockReport() if mock else StructuredReport()
+            state.report = MockReport() if "report" in settings.mocked else StructuredReport()
             state.runner = Runner(
-                team or (mock_team() if mock else real_team(settings, http, state.repository)),
+                team or build_team(settings, http, state.repository),
                 state.repository,
                 state.user_data,
-                is_mock=mock,
             )
             state.publishing = Publishing(state.repository, state.user_data)
             yield
@@ -112,6 +119,11 @@ def create_app(
     @app.exception_handler(ApiError)
     async def on_api_error(request: Request, error: ApiError):
         return error_response(error, query_language(request))
+
+    @app.exception_handler(NotImplementedError)
+    async def on_todo(request: Request, error: NotImplementedError):
+        log.error("not implemented yet: %s", error)
+        return error_response(ApiError("internal_error"), query_language(request))
 
     @app.exception_handler(RequestValidationError)
     async def on_invalid(request: Request, error: RequestValidationError):
@@ -174,9 +186,14 @@ def add_routes(app: FastAPI, settings: Settings) -> None:
     state = app.state
 
     @app.get("/health")
-    async def health() -> dict[str, str | bool]:
+    async def health() -> dict[str, str | bool | list[str]]:
         """Touches no other service, so it answers as soon as the process is up."""
-        return {"status": "ready", "service": SERVICE, "mock_agents": settings.mock_agents}
+        return {
+            "status": "ready",
+            "service": SERVICE,
+            "mock_agents": bool(settings.mocked),
+            "mocked": sorted(settings.mocked),
+        }
 
     @app.post("/v1/discussions/{discussion_id}/runs")
     async def run(

@@ -1,12 +1,14 @@
 import hashlib
 import json
+import re
 import unicodedata
 from datetime import datetime
 from typing import Annotated, Any, Literal
+from urllib.parse import urlsplit
 
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field, computed_field
 
-from app.i18n import Language
+from app.i18n import Language, t
 from app.models.agents import PriceRange
 from app.models.common import Money, ProductType, Sha256, Strict
 
@@ -26,6 +28,24 @@ License = Annotated[str, Field(max_length=1000), AfterValidator(_clean)]
 ArtistName = Annotated[str, Field(max_length=120), AfterValidator(_clean)]
 
 
+EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}")
+
+
+def _contact(value: str) -> str:
+    """One https link or one email address. It becomes a link on a public page."""
+    if EMAIL.fullmatch(value):
+        return value
+    if value.isascii() and value.isprintable() and not re.search(r"""[\s<>"'\\]""", value):
+        url = urlsplit(value)
+        host = url.hostname or ""
+        if url.scheme == "https" and "." in host.strip(".") and "@" not in url.netloc:
+            return value
+    raise ValueError("must be one https link or one email address")
+
+
+Contact = Annotated[str, Field(max_length=300), AfterValidator(_clean), AfterValidator(_contact)]
+
+
 class ListingPayload(Strict):
     """Everything the public page shows. The artist approves exactly this."""
 
@@ -39,7 +59,9 @@ class ListingPayload(Strict):
     product_type: ProductType
     license: License
     price: Money | None
-    # True when the text came from mock agents. The artist cannot change it.
+    # Public. Only the artist fills it in; agents and the account email never do.
+    contact: Contact | None
+    # True when any part came from a mock agent. The artist cannot change it.
     is_mock: bool
 
 
@@ -64,6 +86,12 @@ class ActionProposal(BaseModel):
     payload_hash: Sha256
     price_range: PriceRange | None = None
     expires_at: datetime
+
+    @computed_field
+    @property
+    def contact_notice(self) -> str:
+        """Show this next to the contact field, before the artist approves."""
+        return t("contact_notice", self.payload.language)
 
 
 class ProposalRow(ActionProposal):
@@ -91,6 +119,7 @@ class ProposalEdit(Strict):
     product_type: ProductType | None = None
     license: License | None = None
     price: Money | None = None
+    contact: Contact | None = None
 
     def apply(self, payload: ListingPayload) -> ListingPayload:
         changes: dict[str, Any] = {k: v for k, v in self.model_dump().items() if v is not None}

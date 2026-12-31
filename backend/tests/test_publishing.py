@@ -3,12 +3,15 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from conftest import DISCUSSION, messages_from, note, png, run
+from pydantic import ValidationError
 
 from app.auth import DEMO_USER_ID, AuthedUser
 from app.errors import ApiError
+from app.models.agents import ListingDraft
 from app.models.proposals import ListingPayload, payload_hash
 
 PRICE = {"amount": "150000", "currency": "IDR"}
+CONTACT = "halo@contoh.example"
 
 
 def proposed(client):
@@ -45,7 +48,7 @@ def code(response):
 
 
 def approved(client):
-    proposal = revise(client, proposed(client), price=PRICE).json()
+    proposal = revise(client, proposed(client), price=PRICE, contact=CONTACT).json()
     assert approve(client, proposal).status_code == 200
     return proposal
 
@@ -60,7 +63,7 @@ def test_approved_content_is_published_unchanged_and_only_once(client):
 
 
 def test_nothing_is_published_without_approval(client):
-    proposal = revise(client, proposed(client), price=PRICE).json()
+    proposal = revise(client, proposed(client), price=PRICE, contact=CONTACT).json()
     assert code(publish(client, proposal)) == (409, "not_approved")
 
 
@@ -82,14 +85,14 @@ def test_an_edit_after_approval_needs_a_new_approval(client):
 def test_a_new_draft_from_the_agents_ends_an_older_approval(client):
     first = run(client)
     proposal = next(e for e in first if e["type"] == "action_proposed")["proposal"]
-    proposal = revise(client, proposal, price=PRICE).json()
+    proposal = revise(client, proposal, price=PRICE, contact=CONTACT).json()
     approve(client, proposal)
     run(client, messages=[*messages_from(first), note("Tulis ulang", agents=["kavi"])])
     assert code(publish(client, proposal)) == (409, "not_approved")
 
 
 def test_a_wrong_hash_is_refused(client):
-    proposal = revise(client, proposed(client), price=PRICE).json()
+    proposal = revise(client, proposed(client), price=PRICE, contact=CONTACT).json()
     assert code(approve(client, proposal, "0" * 64)) == (409, "proposal_changed")
     approve(client, proposal)
     assert code(publish(client, proposal, "0" * 64)) == (409, "proposal_changed")
@@ -131,7 +134,7 @@ def test_withdraw_then_publish_again_with_a_new_approval(client):
 
 
 def test_rejected_proposals_cannot_be_approved(client):
-    proposal = revise(client, proposed(client), price=PRICE).json()
+    proposal = revise(client, proposed(client), price=PRICE, contact=CONTACT).json()
     assert post(client, f"/v1/proposals/{proposal['id']}/reject").json()["status"] == "rejected"
     assert code(approve(client, proposal)) == (409, "proposal_changed")
 
@@ -214,3 +217,49 @@ def test_equal_text_has_an_equal_hash(client):
     composed = ListingPayload.model_validate({**payload, "title": "Caf\u00e9"})
     decomposed = ListingPayload.model_validate({**payload, "title": "Cafe\u0301 "})
     assert payload_hash(composed) == payload_hash(decomposed)
+
+
+def test_a_public_contact_is_required_and_only_the_artist_adds_it(client):
+    proposal = proposed(client)
+    assert proposal["payload"]["contact"] is None
+    assert "terlihat publik" in proposal["contact_notice"]
+    priced = revise(client, proposal, price=PRICE).json()
+    assert code(approve(client, priced)) == (409, "contact_missing")
+
+
+def test_the_contact_is_locked_by_the_approval(client):
+    old = approved(client)
+    assert old["payload"]["contact"] == CONTACT
+    new = revise(client, old, contact="https://portofolio.example/ayu").json()
+    assert new["payload_hash"] != old["payload_hash"]
+    assert code(publish(client, old)) == (409, "not_approved")
+    approve(client, new)
+    listing = publish(client, new).json()
+    assert listing["payload"]["contact"] == "https://portofolio.example/ayu"
+
+
+def test_agent_output_has_no_place_for_a_contact():
+    with pytest.raises(ValidationError):
+        ListingDraft.model_validate(
+            {"title": "t", "description": "d", "tags": [], "license": "l", "contact": CONTACT}
+        )
+
+
+@pytest.mark.parametrize(
+    "contact",
+    [
+        "http://portofolio.example",
+        "javascript:alert(1)",
+        "mailto:halo@contoh.example",
+        "https://portofolio.example halo@contoh.example",
+        "halo@contoh.example, lain@contoh.example",
+        "https://user:pass@portofolio.example",
+        'https://portofolio.example/"onclick="x',
+        "https://localhost",
+        "https://[",
+        "+62 812 0000 0000",
+        "",
+    ],
+)
+def test_other_contacts_are_refused(client, contact):
+    assert code(revise(client, proposed(client), contact=contact)) == (422, "invalid_request")

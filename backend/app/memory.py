@@ -103,6 +103,8 @@ class MemoryRepository:
             raise ApiError("not_approved")
         if row.payload.price is None:
             raise ApiError("price_missing")
+        if row.payload.contact is None:
+            raise ApiError("contact_missing")
         if any(
             x["artwork_id"] == row.artwork_id and x["row"].status == "published"
             for x in self._listings.values()

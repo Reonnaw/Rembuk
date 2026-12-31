@@ -9,6 +9,7 @@ STATUS = {
     "proposal_changed": 409,
     "not_approved": 409,
     "price_missing": 409,
+    "contact_missing": 409,
     "listing_exists": 409,
     "image_changed": 409,
     "image_unavailable": 502,

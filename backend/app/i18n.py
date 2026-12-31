@@ -63,6 +63,10 @@ TEXTS: dict[str, dict[Language, str]] = {
         "id": "Isi harga dulu sebelum menyetujui listing.",
         "en": "Enter a price before you approve the listing.",
     },
+    "contact_missing": {
+        "id": "Isi satu kontak dulu sebelum menyetujui listing: tautan https atau email.",
+        "en": "Enter one contact before you approve the listing: an https link or an email address.",
+    },
     "listing_exists": {
         "id": "Karya ini sudah punya listing yang terbit. Tarik listing itu dulu.",
         "en": "This artwork already has a published listing. Withdraw that one first.",
@@ -87,6 +91,14 @@ TEXTS: dict[str, dict[Language, str]] = {
     "closing": {
         "id": "Semua agen yang dipanggil sudah menjawab. Koreksi yang keliru, tanyakan hal lain, atau buat laporan.",
         "en": "Every agent that was called has answered. Correct what is wrong, ask something else, or create the report.",
+    },
+    "contact_notice": {
+        "id": "Kontak ini akan terlihat publik di halaman listing. Siapa pun bisa melihat dan menyimpannya.",
+        "en": "This contact will be public on the listing page. Anyone can see and save it.",
+    },
+    "based_on_mock": {
+        "id": "Catatan: jawaban ini memakai data tiruan dari {names}.",
+        "en": "Note: this answer uses mock data from {names}.",
     },
     # Asking prices
     "asking_price": {"id": "Harga penawaran: {price}.", "en": "Asking price: {price}."},

@@ -105,6 +105,7 @@ def test_health_needs_no_token_and_no_other_service(supabase, seen):
         "status": "ready",
         "service": "rembuk-backend",
         "mock_agents": True,
+        "mocked": ["kavi", "lumi", "nara", "orchestrator", "rana", "report"],
     }
     assert response.headers["access-control-allow-origin"] == "http://localhost:3000"
     assert seen == []

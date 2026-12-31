@@ -2,9 +2,10 @@
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 
 from app.agents.base import AgentContext, SessionContext, Team
+from app.agents.mock import MODEL as MOCK
 from app.errors import ApiError
 from app.i18n import t
 from app.images import LoadedImage, check_image
@@ -22,7 +23,7 @@ from app.models.events import (
 )
 from app.models.proposals import ActionProposal, ListingPayload, NewProposal
 from app.notes import market_notes, price_sentence
-from app.planning import finish_plan
+from app.planning import READS, finish_plan
 from app.repository import AgentResultRow, Repository
 from app.user_data import UserData
 
@@ -37,14 +38,12 @@ class Runner:
         repository: Repository,
         user_data: UserData,
         *,
-        is_mock: bool,
         heartbeat_s: float = 10,
         timeout_s: float = 240,
     ):
         self._team = team
         self._repository = repository
         self._user_data = user_data
-        self._is_mock = is_mock
         self._heartbeat_s = heartbeat_s
         self._timeout_s = timeout_s
         # One process only. With several workers this has to move to the database.
@@ -89,6 +88,10 @@ class Runner:
         except TimeoutError:
             log.warning("run failed discussion=%s code=run_timeout", session.discussion.id)
             await queue.put(self._error(ApiError("run_timeout"), session))
+        except NotImplementedError as error:
+            # Our own TODO text, so it is safe to log.
+            log.error("not implemented yet: %s", error)
+            await queue.put(self._error(ApiError("internal_error"), session))
         except Exception as error:
             # The type only: a message could contain a URL, a prompt or a key.
             log.error(
@@ -114,7 +117,12 @@ class Runner:
             row.agent: RESULT_TYPES[row.agent].model_validate(row.data) for row in rows
         }
 
+        # Newest result of each agent, and whether it came from a mock.
+        mocked = {row.agent: row.model == MOCK for row in rows}
+
         plan = await self._plan(session, current, results)
+        if "orchestrator" not in current:
+            mocked["orchestrator"] = self._team.planner.model == MOCK
         await emit(
             PlanEvent(agents=[s.agent for s in plan.steps], reason=plan.reason, steps=plan.steps)
         )
@@ -134,7 +142,10 @@ class Runner:
                         emit=emit,
                     )
                     result = await self._team.agents[agent].run(context)
-                    row = self._row(session, agent, result, self._team.agents[agent].model)
+                    model = self._team.agents[agent].model
+                    mocked[agent] = model == MOCK
+                    sources = [a for a in READS[agent] if mocked.get(a) and not mocked[agent]]
+                    row = self._row(session, agent, result, model, sources)
                     # Saved before it is sent, so a lost connection never costs a second LLM call.
                     await self._repository.save_result(session.user, row)
                     results[agent] = result
@@ -148,7 +159,7 @@ class Runner:
                     )
                 )
             if agent == "kavi":
-                await self._propose(session, plan, results, emit)
+                await self._propose(session, plan, results, any(mocked.values()), emit)
 
         if "orchestrator" not in session.request.answered_by:
             text = "ask_product_type" if plan.ask_product_type else "closing"
@@ -175,13 +186,26 @@ class Runner:
         return check_image(await self._user_data.load_image(session.request, session.artwork))
 
     @staticmethod
-    def _row(session: SessionContext, agent: str, result: Strict, model: str) -> AgentResultRow:
+    def _row(
+        session: SessionContext,
+        agent: str,
+        result: Strict,
+        model: str,
+        mock_sources: Sequence[str] = (),
+    ) -> AgentResultRow:
         body: str | None = getattr(result, "message", None)
         notes = []
+        added = []
         if isinstance(result, NaraResult):
-            sentence = price_sentence(result, session.language)
-            body = f"{result.message[: 8000 - len(sentence) - 2]}\n\n{sentence}"
+            added.append(price_sentence(result, session.language))
             notes = [n.model_dump() for n in market_notes(result, session.language)]
+        if mock_sources:
+            # A real agent that read mock results: its own text carries no label.
+            names = ", ".join(name.capitalize() for name in mock_sources)
+            added.append(t("based_on_mock", session.language, names=names))
+        if body and added:
+            end = "\n\n" + "\n\n".join(added)
+            body = body[: 8000 - len(end)] + end
         return AgentResultRow(
             discussion_id=session.discussion.id,
             request_key=session.request.request_key,
@@ -193,7 +217,12 @@ class Runner:
         )
 
     async def _propose(
-        self, session: SessionContext, plan: PlanResult, results: dict[str, Strict], emit: Emit
+        self,
+        session: SessionContext,
+        plan: PlanResult,
+        results: dict[str, Strict],
+        is_mock: bool,
+        emit: Emit,
     ) -> None:
         """Proposes a listing. Agents stop here: approving and publishing are separate endpoints."""
         kavi, lumi, nara = results.get("kavi"), results.get("lumi"), results.get("nara")
@@ -223,8 +252,10 @@ class Runner:
                         tags=[tag[:40] for tag in draft.tags if tag.strip()][:20],
                         product_type=plan.product_type,
                         license=draft.license[:1000],
+                        # Only the artist sets these two, in a revision.
                         price=None,
-                        is_mock=self._is_mock,
+                        contact=None,
+                        is_mock=is_mock,
                     ),
                     price_range=found
                     if found and found.product_type == plan.product_type

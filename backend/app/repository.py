@@ -28,6 +28,7 @@ KNOWN_ERRORS = {
     "proposal_changed",
     "not_approved",
     "price_missing",
+    "contact_missing",
     "listing_exists",
 }
 

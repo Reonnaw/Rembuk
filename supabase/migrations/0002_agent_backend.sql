@@ -192,6 +192,9 @@ begin
   if coalesce(proposal.payload -> 'price', 'null'::jsonb) = 'null'::jsonb then
     raise exception 'price_missing';
   end if;
+  if coalesce(proposal.payload ->> 'contact', '') = '' then
+    raise exception 'contact_missing';
+  end if;
   if exists (
     select 1 from public.listings
       where artwork_id = proposal.artwork_id and status = 'published'

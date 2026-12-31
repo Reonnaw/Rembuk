@@ -6,12 +6,16 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.llm.budget import GPT_OSS, QWEN
 
+# Everything that can be a mock. "report" is the report builder.
+PARTS = ("orchestrator", "lumi", "rana", "nara", "kavi", "report")
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     app_env: Literal["development", "production"] = "development"
-    mock_agents: bool = True
+    # "true" for all, "false" for none, or the names from PARTS that stay mocks.
+    mock_agents: str = "true"
     demo_mode: bool = False
     allowed_origins: str = "http://localhost:3000"
 
@@ -33,6 +37,13 @@ class Settings(BaseSettings):
     @property
     def origins(self) -> list[str]:
         return [o.strip().rstrip("/") for o in self.allowed_origins.split(",") if o.strip()]
+
+    @property
+    def mocked(self) -> frozenset[str]:
+        value = self.mock_agents.strip().lower()
+        if value in ("true", "false"):
+            return frozenset(PARTS if value == "true" else ())
+        return frozenset(name.strip() for name in value.split(",") if name.strip())
 
     def model_for(self, agent: str) -> str:
         return getattr(self, f"{agent}_model")
@@ -60,7 +71,13 @@ class Settings(BaseSettings):
             raise ValueError("DEMO_MODE cannot be combined with Supabase.")
         if not self.demo_mode and not any(values):
             raise ValueError("Set the SUPABASE_ values, or DEMO_MODE=true for local use.")
-        if self.app_env == "production" and (self.demo_mode or self.mock_agents):
+        if not self.mock_agents.strip() or self.mocked - set(PARTS):
+            raise ValueError(f"MOCK_AGENTS must be true, false or names from: {', '.join(PARTS)}.")
+        if set(PARTS) - {"report"} - self.mocked and not self.groq_api_key.get_secret_value():
+            raise ValueError("Real agents need GROQ_API_KEY.")
+        if "nara" not in self.mocked and not self.tavily_api_key.get_secret_value():
+            raise ValueError("The real Nara needs TAVILY_API_KEY.")
+        if self.app_env == "production" and (self.demo_mode or self.mocked):
             raise ValueError("Production cannot run with DEMO_MODE or MOCK_AGENTS.")
         return self
 

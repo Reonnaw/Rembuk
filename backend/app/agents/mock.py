@@ -1,4 +1,4 @@
-"""Mock agents, so the frontend can be built before the real ones exist.
+"""Mock agents, chosen by name in MOCK_AGENTS.
 
 Every text starts with [DATA TIRUAN] or [MOCK DATA], and links point to example.com.
 Nothing here calls a model or reads the content of an image.
@@ -14,6 +14,7 @@ from app.models.common import AgentId, Money, ProductType, Strict
 from app.models.events import ToolCallEvent, ToolResultEvent
 from app.planning import standard_plan
 
+# Stored with each result. The runner uses it to tell mock results from real ones.
 MODEL = "mock"
 
 # Enough to try both paths of the product type question. The real check belongs to the Orchestrator.
