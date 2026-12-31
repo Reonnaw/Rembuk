@@ -7,6 +7,7 @@ import { buttonClass } from "@/components/ui";
 import { approvedProductDescription } from "@/lib/domain/workflow";
 import { AppError } from "@/lib/errors";
 import { formatTime } from "@/lib/format";
+import { ArtworkListing } from "./artwork-listing";
 import { ArtworkImage, WallLabel } from "./artwork";
 import { LoadState } from "./load-state";
 import { useLoad, useStudio } from "./provider";
@@ -51,6 +52,7 @@ export function ArtworkRecord({ id }: { id: string }) {
         {artwork.description && (
           <p className="max-w-prose break-words whitespace-pre-line">{artwork.description}</p>
         )}
+        <ArtworkListing artworkId={artwork.id} />
         <section aria-labelledby={titleId}>
           <h2 id={titleId} className="font-medium">
             {t.artwork.discussions}

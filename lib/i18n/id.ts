@@ -36,6 +36,7 @@ export const id: Messages = {
     certificate: "Sertifikat digital",
     discussion: "Ruang diskusi",
     report: "Laporan kreatif dan bisnis",
+    listing: "Listing karya",
   },
 
   agents: {
@@ -124,6 +125,7 @@ export const id: Messages = {
     certificate: { busy: "Memuat sertifikat", failed: "Sertifikat tidak bisa dimuat." },
     discussion: { busy: "Memuat diskusi", failed: "Diskusi tidak bisa dimuat." },
     report: { busy: "Memuat laporan", failed: "Laporan tidak bisa dimuat." },
+    listing: { busy: "Memuat listing", failed: "Listing tidak bisa dimuat." },
   },
 
   landing: {
@@ -397,6 +399,14 @@ export const id: Messages = {
     reject: "Tolak",
     reuse: "Ubah dan ajukan lagi",
     openPage: "Buka halaman publik",
+    publicPage: "Listing publik",
+    publishedAt: (time) => `Terbit ${time}`,
+    imageAlt: (title) => `Karya: ${title}`,
+    noImage: "Gambar tidak tersedia.",
+    noPayment: "REMBUK tidak menerima pembayaran atau pesanan. Atur semuanya dengan seniman lewat kontak di atas.",
+    demoOnly: "Mode demo: halaman ini hanya bisa dibuka di browser ini.",
+    goneTitle: "Listing ini tidak publik.",
+    goneBody: "Mungkin seniman sudah menariknya, atau tautannya tidak lengkap.",
     withdraw: "Tarik listing",
     withdrawAsk: "Halaman langsung berhenti tampil. Salinan yang sudah disimpan orang lain tetap ada pada mereka.",
     withdrawYes: "Ya, tarik",
