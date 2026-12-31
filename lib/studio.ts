@@ -1,4 +1,5 @@
 import type { AgentApi, DiscussionInput } from "@/lib/agents/types";
+import { answeredAlready, updateActivity, type Activity } from "@/lib/domain/activity";
 import { AGENT_IDS } from "@/lib/domain/agents";
 import { certificateReference, sha256Hex } from "@/lib/domain/fingerprint";
 import { assembleReport } from "@/lib/domain/report";
@@ -9,11 +10,18 @@ import type {
   Certificate,
   Discussion,
   DiscussionStatus,
+  Language,
   NftAsset,
   Objective,
   Report,
 } from "@/lib/domain/types";
 import { assertDiscussionMove, decide, type Decision } from "@/lib/domain/workflow";
+import { AppError } from "@/lib/errors";
+import { languageOf, messagesFor, type Messages } from "@/lib/i18n";
+import { createListingDesk } from "@/lib/listings";
+import type { ServerHealth } from "@/lib/agents/health";
+import type { ListingApi } from "@/lib/agents/listings";
+import type { ListingStore } from "@/lib/store/listings";
 import type { StudioStore } from "@/lib/store/types";
 import type { WalletConnection, Web3Service } from "@/lib/web3/types";
 
@@ -32,6 +40,8 @@ export interface NewSession {
   objective: Objective;
   intention: string;
   desired_outcome: string;
+  /** The interface language at the start. The discussion keeps it. */
+  language: Language;
 }
 
 export interface MintRequest {
@@ -50,24 +60,36 @@ export function createStudio({
   agents,
   web3,
   serverHash,
+  listings,
+  server = null,
 }: {
   store: StudioStore;
   agents: AgentApi;
   web3: Web3Service;
   /** Hashes the stored file on the server. Absent when files never leave the browser. */
   serverHash?: (artworkId: string) => Promise<string>;
+  /** Absent with the scripted agents, who never propose a listing. */
+  listings?: { api: ListingApi; store: ListingStore };
+  /** Absent with the scripted agents, who need no server. */
+  server?: ServerHealth | null;
 }) {
   const listeners = new Set<() => void>();
   const working = new Map<string, AgentId | null>();
+  const activities = new Map<string, Activity>();
   let version = 0;
   const changed = () => {
     version++;
     listeners.forEach((listener) => listener());
   };
 
-  async function need<T>(row: Promise<T | null>, what: string): Promise<T> {
+  const desk = listings ? createListingDesk({ ...listings, changed }) : null;
+
+  async function need<T>(
+    row: Promise<T | null>,
+    missing: (t: Messages["errors"]) => string,
+  ): Promise<T> {
     const found = await row;
-    if (!found) throw new Error(`This ${what} does not exist, or it belongs to another account.`);
+    if (!found) throw new AppError(missing);
     return found;
   }
 
@@ -85,13 +107,19 @@ export function createStudio({
 
   async function inputFor(discussion: Discussion): Promise<DiscussionInput> {
     const [artwork, messages] = await Promise.all([
-      need(store.get("artworks", discussion.artwork_id), "artwork"),
+      need(store.get("artworks", discussion.artwork_id), (t) => t.noArtwork),
       store.list("agent_messages", { discussion_id: discussion.id }),
     ]);
-    return { artwork, discussion, messages, image_url: await store.imageUrl(artwork.image_path) };
+    return {
+      language: languageOf(discussion),
+      artwork,
+      discussion,
+      messages,
+      image_url: await store.imageUrl(artwork.image_path),
+    };
   }
 
-  const getDiscussion = (id: string) => need(store.get("discussions", id), "discussion");
+  const getDiscussion = (id: string) => need(store.get("discussions", id), (t) => t.noDiscussion);
 
   /** The report being worked on. Decisions on older versions are closed. */
   async function latestReport(discussionId: string) {
@@ -117,7 +145,7 @@ export function createStudio({
   async function saveDecision(report: Report, recommendationId: string, decision: Decision) {
     const latest = await latestReport(report.discussion_id);
     if (latest?.id !== report.id) {
-      throw new Error("A newer report exists. Make your decisions there.");
+      throw new AppError((t) => t.newerReport);
     }
     // shortcut: rewrites the whole list, so two tabs deciding at the same instant can
     // lose one choice. Move recommendations to their own table if that becomes real.
@@ -130,6 +158,8 @@ export function createStudio({
 
   return {
     store,
+    listings: desk,
+    server,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
@@ -137,6 +167,8 @@ export function createStudio({
     getVersion: () => version,
     isRunning: (discussionId: string) => working.has(discussionId),
     speaking: (discussionId: string) => working.get(discussionId) ?? null,
+    /** The latest run in this tab. Undefined after a reload, because it is not stored. */
+    activity: (discussionId: string) => activities.get(discussionId),
     latestReport,
 
     async addArtwork({ title, description, file, width, height }: NewArtwork): Promise<Artwork> {
@@ -163,6 +195,7 @@ export function createStudio({
         status: "queued",
         agents: [],
         plan_reason: null,
+        language: session.language,
       });
       changed();
       return discussion;
@@ -172,6 +205,9 @@ export function createStudio({
 
     /** Works through a queued discussion. Safe to call twice: only one caller gets the run. */
     async run(discussionId: string) {
+      if ((await getDiscussion(discussionId)).status !== "queued") return;
+      // The discussion stays queued while the server wakes up, so nothing is lost if it does not.
+      await server?.ready();
       const queued = await getDiscussion(discussionId);
       if (queued.status !== "queued") return;
       const claimed = await move(queued, "running");
@@ -179,9 +215,18 @@ export function createStudio({
       let discussion: Discussion = claimed;
 
       working.set(discussionId, null);
+      let activity: Activity = { steps: [], calls: [], live: true };
+      const track = (event: Parameters<typeof updateActivity>[1], answered?: Set<string>) => {
+        activity = updateActivity(activity, event, answered);
+        activities.set(discussionId, activity);
+      };
+      activities.delete(discussionId);
       changed();
       try {
-        for await (const event of agents.runDiscussion(await inputFor(discussion))) {
+        const input = await inputFor(discussion);
+        const answered = answeredAlready(input.messages);
+        for await (const event of agents.runDiscussion(input)) {
+          track(event, answered);
           if (event.type === "plan") {
             const called = new Set([...discussion.agents, ...event.agents]);
             const patch = {
@@ -192,6 +237,8 @@ export function createStudio({
             discussion = { ...discussion, ...patch };
           } else if (event.type === "agent_started") {
             working.set(discussionId, event.agent);
+          } else if (event.type === "action_proposed") {
+            await desk?.propose(discussionId, event.proposal);
           } else if (event.type === "message") {
             await store.insert("agent_messages", {
               discussion_id: discussionId,
@@ -206,6 +253,7 @@ export function createStudio({
         }
         await move(discussion, "awaiting_artist");
       } catch (error) {
+        track({ type: "failed" });
         await move(discussion, "failed").catch(() => null);
         throw error;
       } finally {
@@ -241,15 +289,14 @@ export function createStudio({
     /** Sends one recommendation back to the agent who made it. */
     async rediscuss(report: Report, recommendationId: string, question: string) {
       const rec = report.recommendations.find((r) => r.id === recommendationId);
-      if (!rec) throw new Error("This recommendation is no longer in the report.");
-      if (!question.trim()) throw new Error("Write what you want to discuss.");
+      if (!rec) throw new AppError((t) => t.recommendationGone);
+      if (!question.trim()) throw new AppError((t) => t.emptyQuestion);
       // Checked before the message goes out, saved after, so a refused message leaves the choice open.
       decide(rec, { status: "rediscuss" }, "");
-      await say(
-        report.discussion_id,
-        `About this recommendation: "${rec.text}"\n\n${question.trim()}`,
-        [rec.agent],
-      );
+      const { recommendation } = messagesFor(languageOf(await getDiscussion(report.discussion_id)));
+      await say(report.discussion_id, `${recommendation.about(rec.text)}\n\n${question.trim()}`, [
+        rec.agent,
+      ]);
       await saveDecision(report, recommendationId, { status: "rediscuss" });
     },
 
@@ -259,7 +306,7 @@ export function createStudio({
       const hash = await sha256Hex(await image.arrayBuffer());
       const checked = await serverHash?.(artwork.id);
       if (checked !== undefined && checked !== hash) {
-        throw new Error("The browser and the server got different hashes. Nothing was registered.");
+        throw new AppError((t) => t.hashMismatch);
       }
       const row = await store.insert("artwork_hashes", {
         artwork_id: artwork.id,
@@ -279,12 +326,13 @@ export function createStudio({
       hash: ArtworkHash,
       artist_name: string,
       wallet: WalletConnection | null,
+      language: Language,
     ): Promise<Certificate> {
       const row = await store.insert("certificates", {
         artwork_id: artwork.id,
         hash_id: hash.id,
         reference: certificateReference(),
-        artwork_title: artwork.title ?? "Untitled",
+        artwork_title: artwork.title ?? messagesFor(language).untitled,
         artist_name: artist_name.trim(),
         wallet_address: web3.mode === "live" && wallet ? wallet.address : null,
       });
@@ -309,7 +357,7 @@ export function createStudio({
     },
 
     async mint(artwork: Artwork, hash: ArtworkHash, request: MintRequest): Promise<NftAsset> {
-      if (!request.approved) throw new Error("Minting needs your explicit approval.");
+      if (!request.approved) throw new AppError((t) => t.mintApproval);
       const { name, description, license, wallet } = request;
       const approved_at = new Date().toISOString();
       const receipt = await web3.mintArtwork({
@@ -347,8 +395,6 @@ async function keepReceipt<T>(txRef: string, save: () => Promise<T>): Promise<T>
   try {
     return await save();
   } catch {
-    throw new Error(
-      `The transaction went through, but REMBUK could not save it. Keep this reference: ${txRef}`,
-    );
+    throw new AppError((t) => t.receiptNotSaved(txRef));
   }
 }

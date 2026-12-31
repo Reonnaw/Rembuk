@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, Libre_Franklin } from "next/font/google";
+import { LanguageProvider } from "@/components/language";
+import { getLanguage, getText } from "@/lib/i18n/server";
 import "./globals.css";
 
 // Franklin Gothic is the long-standing voice of museum wall labels.
@@ -16,25 +18,32 @@ const plexMono = IBM_Plex_Mono({
   weight: ["400", "500"],
 });
 
-export const metadata: Metadata = {
-  title: { default: "REMBUK", template: "%s | REMBUK" },
-  description:
-    "A studio where four AI specialists discuss your artwork with you, and you decide what to keep.",
-};
+// The language cookie decides <html lang> and every text, so no page has a shell without it.
+export const instant = false;
+
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: { default: "REMBUK", template: "%s | REMBUK" },
+    description: (await getText()).description,
+  };
+}
 
 const applySavedTheme = `try{if(localStorage.getItem("rembuk-theme")==="dark")document.documentElement.dataset.theme="dark"}catch{}`;
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const language = await getLanguage();
   return (
     <html
-      lang="en"
+      lang={language}
       className={`${franklin.variable} ${plexMono.variable} antialiased`}
       suppressHydrationWarning
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: applySavedTheme }} />
       </head>
-      <body className="flex min-h-dvh flex-col font-sans">{children}</body>
+      <body className="flex min-h-dvh flex-col font-sans">
+        <LanguageProvider language={language}>{children}</LanguageProvider>
+      </body>
     </html>
   );
 }

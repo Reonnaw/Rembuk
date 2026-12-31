@@ -1,18 +1,23 @@
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import Home from "@/app/page";
+import { LanguageProvider } from "@/components/language";
 import { Certificate } from "@/components/studio/certificate-view";
 import { MarketNotes } from "@/components/studio/market-notes";
 import { MintForm } from "@/components/studio/mint-drawer";
 import { StudioProvider } from "@/components/studio/provider";
 import { ReportDocument } from "@/components/studio/report-view";
 import { Verification } from "@/components/studio/verification";
-import { LIMITATIONS, type LimitationId } from "@/lib/domain/limitations";
+import type { LimitationId } from "@/lib/domain/limitations";
 import { assembleReport } from "@/lib/domain/report";
-import type { Artwork, ArtworkHash, Discussion } from "@/lib/domain/types";
+import type { Artwork, ArtworkHash, Discussion, Language } from "@/lib/domain/types";
+import { LANGUAGES, messagesFor } from "@/lib/i18n";
+
+let language: Language = "id";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {} }) }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: language }) }) }));
 
 const base = { user_id: "u", created_at: "2026-01-01T00:00:00.000Z" };
 const artwork: Artwork = {
@@ -39,15 +44,27 @@ const hash: ArtworkHash = {
 };
 
 const render = (node: ReactNode) =>
-  renderToStaticMarkup(<StudioProvider user={{ id: "u", name: "Ayu" }}>{node}</StudioProvider>);
+  renderToStaticMarkup(
+    <LanguageProvider language={language}>
+      <StudioProvider user={{ id: "u", name: "Ayu" }}>{node}</StudioProvider>
+    </LanguageProvider>,
+  );
+
+/** React escapes quotes and ampersands, so compare against text escaped the same way. */
+const escaped = (text: string) => renderToStaticMarkup(<>{text}</>);
 
 function expectShown(html: string, ids: LimitationId[]) {
-  for (const id of ids) expect(html).toContain(LIMITATIONS[id]);
+  for (const id of ids) expect(html).toContain(escaped(messagesFor(language).limitations[id]));
 }
 
-describe("limitations are shown where they apply", () => {
-  it("states all of them before sign-up", () => {
-    expectShown(render(<Home />), Object.keys(LIMITATIONS) as LimitationId[]);
+describe.each(LANGUAGES)("limitations are shown where they apply (%s)", (current) => {
+  beforeEach(() => {
+    language = current;
+  });
+  const t = messagesFor(current);
+
+  it("states all of them before sign-up", async () => {
+    expectShown(render(await Home()), Object.keys(t.limitations) as LimitationId[]);
   });
 
   it("qualifies critique and market notes in the report", () => {
@@ -74,8 +91,8 @@ describe("limitations are shown where they apply", () => {
       />,
     );
     expectShown(html, ["critique", "approval", "market"]);
-    for (const control of ["Accept", "Edit", "Reject", "Discuss again"]) {
-      expect(html).toContain(`>${control}</button>`);
+    for (const control of ["accept", "edit", "reject", "rediscuss"] as const) {
+      expect(html).toContain(`>${t.recommendation[control]}</button>`);
     }
   });
 
@@ -110,8 +127,8 @@ describe("limitations are shown where they apply", () => {
 
   it("never lists a hypothesis as retrieved data", () => {
     const html = render(<MarketNotes notes={[{ kind: "hypothesis", text: "Maybe cafes." }]} />);
-    const [retrieved, hypotheses] = html.split("Hypotheses, not verified");
-    expect(retrieved).toContain("Nothing was retrieved.");
+    const [retrieved, hypotheses] = html.split(t.market.hypotheses);
+    expect(retrieved).toContain(t.market.nothing);
     expect(retrieved).not.toContain("Maybe cafes.");
     expect(hypotheses).toContain("Maybe cafes.");
   });

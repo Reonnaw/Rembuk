@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useId, useState } from "react";
+import { useText } from "@/components/language";
 import { Limitation } from "@/components/limitation";
 import { Notice, buttonClass } from "@/components/ui";
-import { AGENTS, OBJECTIVES } from "@/lib/domain/agents";
 import { REPORT_SECTIONS } from "@/lib/domain/report";
-import type { Artwork, Discussion, Report, ReportSection } from "@/lib/domain/types";
+import type { Artwork, Discussion, Language, Report, ReportSection } from "@/lib/domain/types";
+import { AppError } from "@/lib/errors";
 import { formatTime } from "@/lib/format";
+import { agentNames, languageOf } from "@/lib/i18n";
 import { WallLabel } from "./artwork";
 import { LoadState } from "./load-state";
 import { MarketNotes } from "./market-notes";
@@ -16,27 +18,26 @@ import { RecommendationCard } from "./recommendation-card";
 
 export function ReportView({ discussionId }: { discussionId: string }) {
   const { studio } = useStudio();
+  const text = useText().t.report;
   const { data, error, retry } = useLoad(`report:${discussionId}`, async () => {
     const discussion = await studio.store.get("discussions", discussionId);
-    if (!discussion) throw new Error("It does not exist, or it belongs to another account.");
+    if (!discussion) throw new AppError((e) => e.notYours);
     const [artwork, reports] = await Promise.all([
       studio.store.get("artworks", discussion.artwork_id),
       studio.store.list("reports", { discussion_id: discussionId }),
     ]);
-    if (!artwork) throw new Error("Its artwork is missing.");
+    if (!artwork) throw new AppError((e) => e.artworkMissing);
     return { discussion, artwork, reports: reports.sort((a, b) => a.version - b.version) };
   });
 
-  if (!data) return <LoadState what="the report" error={error} retry={retry} />;
+  if (!data) return <LoadState what="report" error={error} retry={retry} />;
   if (data.reports.length === 0) {
     return (
       <div className="max-w-xl space-y-6 pt-[8vh]">
-        <h1 className="text-3xl font-medium tracking-tight">No report yet</h1>
-        <p className="text-muted">
-          A report is written from the discussion, once the agents have given their reading.
-        </p>
+        <h1 className="text-3xl font-medium tracking-tight">{text.none}</h1>
+        <p className="text-muted">{text.noneBody}</p>
         <Link href={`/studio/discussions/${discussionId}`} className={buttonClass()}>
-          Go to the discussion
+          {text.toDiscussion}
         </Link>
       </div>
     );
@@ -54,6 +55,8 @@ export function ReportDocument({
   /** At least one, oldest version first. */
   reports: Report[];
 }) {
+  const { t, language } = useText();
+  const text = t.report;
   const versionId = useId();
   const [chosen, setChosen] = useState<number | null>(null);
   const room = `/studio/discussions/${discussion.id}`;
@@ -67,11 +70,11 @@ export function ReportDocument({
       <header className="grid gap-6 border-b border-ink pb-6 md:grid-cols-[1fr_auto] md:items-end">
         <div>
           <h1 className="text-3xl font-medium tracking-tight text-balance sm:text-4xl">
-            Creative & Business Report
+            {text.title}
           </h1>
           <p className="mt-2 text-sm text-muted tabular-nums">
-            {OBJECTIVES[discussion.objective].label}, version {report.version},{" "}
-            {formatTime(report.created_at)}
+            {t.objectives[discussion.objective].label}, {text.version(report.version)},{" "}
+            {formatTime(report.created_at, language)}
           </p>
         </div>
         <WallLabel artwork={artwork} />
@@ -79,28 +82,28 @@ export function ReportDocument({
 
       <div className="grid gap-10 pt-8 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-16">
         <aside className="space-y-6 text-sm lg:sticky lg:top-6 lg:self-start">
-          <nav aria-label="Report sections">
+          <nav aria-label={text.sections}>
             <ol>
-              {REPORT_SECTIONS.map(({ key, title }, index) => (
+              {REPORT_SECTIONS.map(({ key }, index) => (
                 <li key={key} className="border-b border-line">
                   <a
                     href={`#${report.id}-${key}`}
                     className="flex min-h-11 items-center gap-3 hover:underline lg:min-h-9"
                   >
                     <span className="w-3 text-muted tabular-nums">{index + 1}</span>
-                    {title}
+                    {t.sections[key]}
                   </a>
                 </li>
               ))}
             </ol>
           </nav>
           <p role="status" className="font-medium tabular-nums">
-            {decided} of {report.recommendations.length} decisions made
+            {text.decided(decided, report.recommendations.length)}
           </p>
           {reports.length > 1 && (
             <div>
               <label htmlFor={versionId} className="block text-muted">
-                Version
+                {text.versionLabel}
               </label>
               <select
                 id={versionId}
@@ -110,32 +113,28 @@ export function ReportDocument({
               >
                 {reports.map(({ version }) => (
                   <option key={version} value={version}>
-                    Version {version}
-                    {version === latest.version ? " (latest)" : ""}
+                    {text.versionOption(version, version === latest.version)}
                   </option>
                 ))}
               </select>
             </div>
           )}
           <Link href={room} className={buttonClass("quiet")}>
-            Back to the discussion
+            {text.back}
           </Link>
         </aside>
 
         <div className="min-w-0 space-y-12">
           {!open && (
-            <Notice>
-              This is an earlier version. Its decisions are closed. Work on version {latest.version}{" "}
-              instead.
-            </Notice>
+            <Notice>{text.earlier(latest.version)}</Notice>
           )}
           {open && discussion.status !== "reported" && (
             <Notice>
-              The discussion went on after this version.{" "}
+              {text.wentOn}{" "}
               <Link href={room} className="underline underline-offset-4">
-                Return to the room
+                {text.returnToRoom}
               </Link>{" "}
-              to read the answers and create version {latest.version + 1}.
+              {text.toCreate(latest.version + 1)}
             </Notice>
           )}
           <Limitation ids={["critique", "approval"]} />
@@ -145,15 +144,16 @@ export function ReportDocument({
               number={index + 1}
               section={section}
               report={report}
+              writtenIn={languageOf(discussion)}
               open={open}
               room={room}
             />
           ))}
           <footer className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-ink pt-6">
             <Link href={`/studio/artworks/${artwork.id}`} className={buttonClass()}>
-              Continue to verification
+              {text.verify}
             </Link>
-            <p className="text-sm text-muted">Optional. Your decisions are saved as you make them.</p>
+            <p className="text-sm text-muted">{text.verifyNote}</p>
           </footer>
         </div>
       </div>
@@ -165,20 +165,23 @@ function Section({
   number,
   section,
   report,
+  writtenIn,
   open,
   room,
 }: {
   number: number;
   section: ReportSection;
   report: Report;
+  /** The report keeps the language of its discussion. */
+  writtenIn: Language;
   open: boolean;
   room: string;
 }) {
-  const { title, coveredBy } = REPORT_SECTIONS[number - 1];
+  const { t, language } = useText();
+  const text = t.report;
+  const { coveredBy } = REPORT_SECTIONS[number - 1];
   const recommendations = report.recommendations.filter((rec) => rec.section === section.key);
-  const names = new Intl.ListFormat("en", { type: "disjunction" }).format(
-    coveredBy.map((agent) => AGENTS[agent].name),
-  );
+  const names = agentNames(coveredBy, language, "disjunction");
   const isMarket = section.key === "market_insights";
   const id = `${report.id}-${section.key}`;
 
@@ -186,23 +189,25 @@ function Section({
     <section id={id} aria-labelledby={`${id}-title`} className="reveal scroll-mt-6">
       <h2 id={`${id}-title`} className="flex gap-3 text-xl font-medium">
         <span className="text-muted tabular-nums">{number}</span>
-        {title}
+        {t.sections[section.key]}
       </h2>
       <div className="mt-3 max-w-prose leading-relaxed">
         {section.body ? (
-          <p className="break-words whitespace-pre-line">{section.body}</p>
+          <p lang={writtenIn} className="break-words whitespace-pre-line">
+            {section.body}
+          </p>
         ) : (
           <p className="text-muted">
-            Not covered in this session.{" "}
+            {text.notCovered}{" "}
             <Link href={room} className="underline underline-offset-4 hover:text-ink">
-              Ask {names} in the discussion
+              {text.ask(names)}
             </Link>{" "}
-            to add it to the next version.
+            {text.toAdd}
           </p>
         )}
       </div>
       {section.lists.length > 0 && (
-        <div className="mt-5 grid gap-6 sm:grid-cols-2">
+        <div lang={writtenIn} className="mt-5 grid gap-6 sm:grid-cols-2">
           {section.lists.map((list) => (
             <div key={list.title} className="border-t border-line pt-3">
               <h3 className="text-sm font-medium">{list.title}</h3>
@@ -226,7 +231,13 @@ function Section({
       {recommendations.length > 0 && (
         <ul className="mt-6 space-y-4">
           {recommendations.map((rec) => (
-            <RecommendationCard key={rec.id} rec={rec} report={report} open={open} />
+            <RecommendationCard
+              key={rec.id}
+              rec={rec}
+              report={report}
+              writtenIn={writtenIn}
+              open={open}
+            />
           ))}
         </ul>
       )}

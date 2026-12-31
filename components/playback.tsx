@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { useText } from "@/components/language";
 import { buttonClass } from "@/components/ui";
 
 const CALM = "(prefers-reduced-motion: reduce)";
@@ -52,13 +53,14 @@ export function PlaybackControls({
   pause,
   startOver,
 }: ReturnType<typeof usePlayback>) {
+  const text = useText().t.playback;
   return (
     <div className="flex flex-wrap gap-3">
       <button type="button" onClick={startOver} className={buttonClass("secondary")}>
-        Start over
+        {text.startOver}
       </button>
       <button type="button" onClick={playing ? pause : play} className={`${buttonClass()} min-w-36`}>
-        {playing ? "Pause" : "Play discussion"}
+        {playing ? text.pause : text.play}
       </button>
     </div>
   );

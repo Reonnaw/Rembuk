@@ -4,31 +4,39 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useActionState, useId } from "react";
 import { enterDemo, register, signIn, type AuthState } from "@/app/(auth)/actions";
+import { useText } from "@/components/language";
 import { Field, Notice, buttonClass, describedBy, inputClass } from "@/components/ui";
 import { isDemoAccount } from "@/lib/env";
 
-const COPY = {
-  login: { action: signIn, submit: "Sign in", other: "/register", ask: "New here?", link: "Create an account" },
-  register: { action: register, submit: "Create account", other: "/login", ask: "Already have an account?", link: "Sign in" },
+const MODES = {
+  login: { action: signIn, other: "/register" },
+  register: { action: register, other: "/login" },
 };
 
-export function AuthForm({ mode }: { mode: keyof typeof COPY }) {
-  const copy = COPY[mode];
+export function AuthForm({ mode }: { mode: keyof typeof MODES }) {
+  const { t } = useText();
+  const text = t.auth;
+  const { action, other } = MODES[mode];
+  const copy = text[mode];
   const uid = useId();
   const params = useSearchParams();
   const next = params.get("next") ?? "";
   const [state, submit, pending] = useActionState<AuthState, FormData>(
-    isDemoAccount ? enterDemo : copy.action,
+    isDemoAccount ? enterDemo : action,
     {},
   );
-  const { errors = {}, values } = state;
+  const { errors: keys = {}, values } = state;
+  const say = (key?: keyof typeof text.errors) => key && text.errors[key];
+  const errors = {
+    name: say(keys.name),
+    email: say(keys.email),
+    password: say(keys.password),
+    form: say(keys.form),
+  };
 
   if (state.sentTo) {
     return (
-      <Notice>
-        Check <strong className="font-medium">{state.sentTo}</strong> for a confirmation link. Open it
-        in this browser to enter your studio.
-      </Notice>
+      <Notice>{text.checkInbox(state.sentTo)}</Notice>
     );
   }
 
@@ -36,21 +44,16 @@ export function AuthForm({ mode }: { mode: keyof typeof COPY }) {
   return (
     <form action={submit} noValidate className="space-y-5">
       {isDemoAccount && (
-        <Notice>
-          Demo mode: no account is created. Your artwork and discussions stay in this browser.
-        </Notice>
+        <Notice>{text.demo}</Notice>
       )}
       {params.get("error") === "link" && !errors.form && (
-        <Notice tone="error">
-          That link has expired, or it was opened in another browser. Sign in, or register again to get
-          a new one.
-        </Notice>
+        <Notice tone="error">{text.linkExpired}</Notice>
       )}
       {errors.form && <Notice tone="error">{errors.form}</Notice>}
       <input type="hidden" name="next" value={next} />
 
       {showName && (
-        <Field id={`${uid}-name`} label="Artist name" hint="Shown on your certificates." error={errors.name}>
+        <Field id={`${uid}-name`} label={text.name} hint={text.nameHint} error={errors.name}>
           <input
             id={`${uid}-name`}
             name="name"
@@ -65,7 +68,7 @@ export function AuthForm({ mode }: { mode: keyof typeof COPY }) {
       )}
       {!isDemoAccount && (
         <>
-          <Field id={`${uid}-email`} label="Email" error={errors.email}>
+          <Field id={`${uid}-email`} label={text.email} error={errors.email}>
             <input
               id={`${uid}-email`}
               name="email"
@@ -79,8 +82,8 @@ export function AuthForm({ mode }: { mode: keyof typeof COPY }) {
           </Field>
           <Field
             id={`${uid}-password`}
-            label="Password"
-            hint={mode === "register" ? "At least 8 characters." : undefined}
+            label={text.password}
+            hint={mode === "register" ? text.passwordHint : undefined}
             error={errors.password}
           >
             <input
@@ -100,13 +103,13 @@ export function AuthForm({ mode }: { mode: keyof typeof COPY }) {
       )}
 
       <button type="submit" disabled={pending} className={`${buttonClass()} w-full`}>
-        {pending ? "One moment" : isDemoAccount ? "Enter the demo studio" : copy.submit}
+        {pending ? text.pending : isDemoAccount ? text.enterDemo : copy.submit}
       </button>
       {!isDemoAccount && (
         <p className="text-sm text-muted">
           {copy.ask}{" "}
           <Link
-            href={next ? `${copy.other}?next=${encodeURIComponent(next)}` : copy.other}
+            href={next ? `${other}?next=${encodeURIComponent(next)}` : other}
             className={buttonClass("quiet")}
           >
             {copy.link}

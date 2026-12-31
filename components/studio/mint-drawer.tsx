@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type FormEvent } from "react";
+import { useText } from "@/components/language";
 import { Limitation } from "@/components/limitation";
 import { Field, Notice, buttonClass, describedBy, inputClass } from "@/components/ui";
 import type { Artwork, ArtworkHash } from "@/lib/domain/types";
@@ -10,14 +11,6 @@ import { Hash } from "./hash";
 import { useAction, useStudio } from "./provider";
 import { WalletStatus } from "./wallet-status";
 
-const LICENSES = [
-  "All rights reserved, personal display only",
-  "CC BY 4.0",
-  "CC BY-NC 4.0",
-  "CC BY-NC-ND 4.0",
-  "CC0 1.0, no rights reserved",
-];
-
 interface Props {
   artwork: Artwork;
   hash: ArtworkHash;
@@ -26,6 +19,7 @@ interface Props {
 }
 
 export function MintDrawer(props: Props) {
+  const text = useText().t.mint;
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
 
@@ -39,11 +33,11 @@ export function MintDrawer(props: Props) {
         }}
         className={buttonClass("secondary")}
       >
-        Prepare an NFT
+        {text.title}
       </button>
       <dialog
         ref={dialog}
-        aria-label="Prepare an NFT"
+        aria-label={text.title}
         onClose={() => setOpen(false)}
         className="m-0 ml-auto h-dvh max-h-none w-full max-w-xl overflow-y-auto border-l border-line bg-bg p-6 text-ink backdrop:bg-[#161615]/60 sm:p-8"
       >
@@ -55,6 +49,8 @@ export function MintDrawer(props: Props) {
 
 export function MintForm({ artwork, hash, approvedDescription, close }: Props & { close: () => void }) {
   const { studio, wallet } = useStudio();
+  const { t } = useText();
+  const text = t.mint;
   const uid = useId();
   const { pending, error, run } = useAction();
 
@@ -62,12 +58,12 @@ export function MintForm({ artwork, hash, approvedDescription, close }: Props & 
     event.preventDefault();
     if (!wallet) return;
     const form = new FormData(event.currentTarget);
-    const text = (key: string) => String(form.get(key) ?? "").trim();
+    const read = (key: string) => String(form.get(key) ?? "").trim();
     const minted = await run(() =>
       studio.mint(artwork, hash, {
-        name: text("nft_name"),
-        description: text("nft_description"),
-        license: text("nft_license"),
+        name: read("nft_name"),
+        description: read("nft_description"),
+        license: read("nft_license"),
         wallet,
         approved: ["rights", "reviewed", "approve"].every((key) => form.has(key)),
       }),
@@ -79,30 +75,30 @@ export function MintForm({ artwork, hash, approvedDescription, close }: Props & 
     <form onSubmit={submit} className="space-y-7">
       <div className="flex items-start justify-between gap-4">
         <h2 className="text-2xl font-medium tracking-tight">
-          Prepare an NFT
+          {text.title}
         </h2>
         <button type="button" onClick={close} className={buttonClass("quiet")}>
-          Close
+          {text.close}
         </button>
       </div>
       <WalletStatus />
 
       <div className="space-y-5 border-t border-line pt-6">
-        <Field id={`${uid}-nft_name`} label="Name">
+        <Field id={`${uid}-nft_name`} label={text.name}>
           <input
             id={`${uid}-nft_name`}
             name="nft_name"
             required
             maxLength={200}
-            defaultValue={artworkTitle(artwork)}
+            defaultValue={artworkTitle(artwork, t)}
             className={inputClass}
           />
         </Field>
         <Field
           id={`${uid}-nft_description`}
-          label="Description"
+          label={text.description}
           hint={
-            approvedDescription ? "Filled in with the product description you approved." : undefined
+            approvedDescription ? text.descriptionHint : undefined
           }
         >
           <textarea
@@ -116,7 +112,7 @@ export function MintForm({ artwork, hash, approvedDescription, close }: Props & 
             className={inputClass}
           />
         </Field>
-        <Field id={`${uid}-nft_license`} label="License" hint="This is what a buyer is allowed to do.">
+        <Field id={`${uid}-nft_license`} label={text.license} hint={text.licenseHint}>
           <select
             id={`${uid}-nft_license`}
             name="nft_license"
@@ -126,15 +122,15 @@ export function MintForm({ artwork, hash, approvedDescription, close }: Props & 
             className={inputClass}
           >
             <option value="" disabled>
-              Choose a license
+              {text.chooseLicense}
             </option>
-            {LICENSES.map((license) => (
-              <option key={license}>{license}</option>
+            {text.licenses.map((license, index) => (
+              <option key={index}>{license}</option>
             ))}
           </select>
         </Field>
         <div className="space-y-1.5">
-          <p className="text-sm font-medium">File fingerprint</p>
+          <p className="text-sm font-medium">{text.fingerprint}</p>
           <Hash value={hash.hash} />
         </div>
       </div>
@@ -144,11 +140,11 @@ export function MintForm({ artwork, hash, approvedDescription, close }: Props & 
       </div>
 
       <fieldset className="border-t border-line pt-5">
-        <legend className="sr-only">Your approval</legend>
+        <legend className="sr-only">{text.approval}</legend>
         {[
-          ["rights", "I made this work, or I hold the rights to mint it."],
-          ["reviewed", "I checked the name, description and license above."],
-          ["approve", "I approve minting this artwork as an NFT."],
+          ["rights", text.rights],
+          ["reviewed", text.reviewed],
+          ["approve", text.approve],
         ].map(([name, label]) => (
           <label key={name} className="flex min-h-11 items-start gap-3 py-2 text-sm">
             <input type="checkbox" name={name} required className="mt-0.5 size-4 accent-provenance" />
@@ -164,12 +160,12 @@ export function MintForm({ artwork, hash, approvedDescription, close }: Props & 
         className="min-h-11 w-full rounded-control bg-provenance px-4 text-sm font-medium text-on-accent hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-55"
       >
         {!wallet
-          ? "Connect a wallet first"
+          ? text.walletFirst
           : pending
-            ? "Minting"
+            ? text.pending
             : web3Service.mode === "simulated"
-              ? "Simulate the mint"
-              : "Mint this artwork"}
+              ? text.simulate
+              : text.submit}
       </button>
     </form>
   );

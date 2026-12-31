@@ -1,3 +1,4 @@
+import { AppError } from "@/lib/errors";
 import type { DiscussionStatus, Recommendation, RecommendationStatus, Report } from "./types";
 
 const DISCUSSION: Record<DiscussionStatus, readonly DiscussionStatus[]> = {
@@ -18,11 +19,11 @@ const RECOMMENDATION: Record<RecommendationStatus, readonly RecommendationStatus
   rediscuss: [],
 };
 
-export class TransitionError extends Error {}
+export class TransitionError extends AppError {}
 
 export function assertDiscussionMove(from: DiscussionStatus, to: DiscussionStatus) {
   if (!DISCUSSION[from].includes(to)) {
-    throw new TransitionError(`A discussion cannot go from ${from} to ${to}.`);
+    throw new TransitionError((t) => t.transition(from, to));
   }
 }
 
@@ -32,10 +33,10 @@ export type Decision =
 
 export function decide(rec: Recommendation, decision: Decision, now: string): Recommendation {
   if (!RECOMMENDATION[rec.status].includes(decision.status)) {
-    throw new TransitionError(`This recommendation is already ${rec.status}.`);
+    throw new TransitionError((t) => t.decided(rec.status));
   }
   const edited = decision.status === "edited" ? decision.text.trim() : null;
-  if (edited === "") throw new TransitionError("Write your version before saving the edit.");
+  if (edited === "") throw new TransitionError((t) => t.emptyEdit);
   return {
     ...rec,
     status: decision.status,

@@ -1,11 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { AppError } from "@/lib/errors";
 import type { StudioStore } from "./types";
 
 const BUCKET = "artworks";
 const SIGNED_URL_SECONDS = 60 * 60;
 
 function unwrap<D>({ data, error }: { data: D; error: { message: string } | null }) {
-  if (error) throw new Error(error.message);
+  if (error) throw new AppError((t) => t.storage(error.message));
   return data as NonNullable<D>;
 }
 

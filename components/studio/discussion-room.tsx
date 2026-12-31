@@ -4,46 +4,57 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useId, useState, type FormEvent } from "react";
 import { AgentMark, authorName } from "@/components/agent-mark";
+import { useText } from "@/components/language";
 import { Limitation } from "@/components/limitation";
 import { PlaybackControls, usePlayback } from "@/components/playback";
 import { RoomScene } from "@/components/room-scene";
 import { Notice, buttonClass, inputClass } from "@/components/ui";
-import { AGENTS, AGENT_IDS, OBJECTIVES } from "@/lib/domain/agents";
+import { AGENTS, AGENT_IDS } from "@/lib/domain/agents";
 import { readRoom } from "@/lib/domain/room";
-import type { AgentId, AgentMessage, Artwork, Discussion } from "@/lib/domain/types";
-import { DISCUSSION_STATUS, artworkTitle, formatTime } from "@/lib/format";
+import type { AgentId, AgentMessage, Artwork, Discussion, Language } from "@/lib/domain/types";
+import { ServiceError } from "@/lib/agents/service";
+import { AppError, errorText } from "@/lib/errors";
+import { artworkTitle, formatTime } from "@/lib/format";
+import { languageOf } from "@/lib/i18n";
+import { AgentActivity } from "./activity";
 import { ArtworkImage, ArtworkOnEasel, WallLabel } from "./artwork";
+import { ListingCard } from "./listing-card";
 import { LoadState } from "./load-state";
 import { MarketNotes } from "./market-notes";
-import { useAction, useLoad, useStudio } from "./provider";
+import { useAction, useLoad, useServerState, useStudio } from "./provider";
 
 export function DiscussionRoom({ id }: { id: string }) {
   const { studio } = useStudio();
+  const { t } = useText();
+  const text = t.room;
   const uid = useId();
-  const [runError, setRunError] = useState<string | null>(null);
+  const [runError, setRunError] = useState<{ cause: unknown } | null>(null);
   const { data, error, retry } = useLoad(`room:${id}`, async () => {
     const discussion = await studio.store.get("discussions", id);
-    if (!discussion) throw new Error("It does not exist, or it belongs to another account.");
+    if (!discussion) throw new AppError((e) => e.notYours);
     const [artwork, messages, report] = await Promise.all([
       studio.store.get("artworks", discussion.artwork_id),
       studio.store.list("agent_messages", { discussion_id: id }),
       studio.latestReport(id),
     ]);
-    if (!artwork) throw new Error("Its artwork is missing.");
+    if (!artwork) throw new AppError((e) => e.artworkMissing);
     return { discussion, artwork, messages, report };
   });
 
   const start = useEffectEvent(() => {
-    studio.run(id).catch((cause: Error) => setRunError(cause.message));
+    studio.run(id).catch((cause: unknown) => setRunError({ cause }));
   });
   const status = data?.discussion.status;
+  // Asks again when the artist retries after the server could not be reached.
+  const reachable = useServerState() !== "unavailable";
   useEffect(() => {
-    if (status === "queued") start();
-  }, [status]);
+    if (status === "queued" && reachable) start();
+  }, [status, reachable]);
 
-  if (!data) return <LoadState what="the discussion" error={error} retry={retry} />;
+  if (!data) return <LoadState what="discussion" error={error} retry={retry} />;
   const { discussion, artwork, messages, report } = data;
   const running = studio.isRunning(id);
+  const activity = studio.activity(id);
   const interrupted = discussion.status === "running" && !running;
 
   return (
@@ -57,49 +68,56 @@ export function DiscussionRoom({ id }: { id: string }) {
       />
 
       <div className="mt-10 grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
-        <section aria-labelledby={`${uid}-said`} className="min-w-0">
-          <h2 id={`${uid}-said`} className="text-2xl font-medium tracking-tight">
-            What was said
-          </h2>
-          <Timeline messages={messages} />
+        <div className="min-w-0">
+          {activity && <AgentActivity activity={activity} spokenIn={languageOf(discussion)} />}
+          <section aria-labelledby={`${uid}-said`}>
+            <h2 id={`${uid}-said`} className="text-2xl font-medium tracking-tight">
+              {text.said}
+            </h2>
+            <Timeline messages={messages} spokenIn={languageOf(discussion)} />
 
-          {(discussion.status === "failed" || interrupted) && (
-            <div className="mt-8 space-y-4">
-              <Notice tone={interrupted ? "neutral" : "error"}>
-                {interrupted
-                  ? "This run was started somewhere else, or its tab was closed. Replies so far are saved. Continue only if no other tab is running it."
-                  : `The agents stopped before finishing. Replies so far are saved. ${runError ?? ""}`}
-              </Notice>
-              <button
-                type="button"
-                onClick={() => {
-                  setRunError(null);
-                  studio.requeue(id).catch((cause: Error) => setRunError(cause.message));
-                }}
-                className={buttonClass()}
-              >
-                Continue the discussion
-              </button>
-            </div>
-          )}
-        </section>
+            {(discussion.status === "failed" || interrupted) && (
+              <div className="mt-8 space-y-4">
+                <Notice tone={interrupted ? "neutral" : "error"}>
+                  {interrupted
+                    ? text.interrupted
+                    : `${text.stopped} ${runError ? errorText(runError.cause, t) : ""}`}
+                  {runError?.cause instanceof ServiceError &&
+                    runError.cause.retryAfter &&
+                    ` ${text.retryAfter(runError.cause.retryAfter)}`}
+                </Notice>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRunError(null);
+                    studio.requeue(id).catch((cause: unknown) => setRunError({ cause }));
+                  }}
+                  className={buttonClass()}
+                >
+                  {text.resume}
+                </button>
+              </div>
+            )}
+          </section>
+          <ListingCard discussion={discussion} artwork={artwork} running={running} />
+        </div>
 
         <div className="min-w-0 space-y-10">
           {(discussion.status === "awaiting_artist" || discussion.status === "reported") && (
             <YourTurn discussion={discussion} reportVersion={report?.version} />
           )}
-          <aside aria-label="The artwork" className="space-y-5 border-ink not-first:border-t not-first:pt-6">
+          <aside aria-label={text.artwork} className="space-y-5 border-ink not-first:border-t not-first:pt-6">
             <div className="flex justify-center bg-sunk p-5">
               <ArtworkImage artwork={artwork} className="max-h-72 max-w-full" />
             </div>
             <WallLabel artwork={artwork} />
             <dl className="space-y-3 border-t border-line pt-4 text-sm">
               <div>
-                <dt className="text-muted">Your intention</dt>
+                <dt className="text-muted">{text.intention}</dt>
                 <dd className="mt-0.5 break-words whitespace-pre-line">{discussion.intention}</dd>
               </div>
               <div>
-                <dt className="text-muted">Desired outcome</dt>
+                <dt className="text-muted">{text.outcome}</dt>
                 <dd className="mt-0.5 break-words whitespace-pre-line">
                   {discussion.desired_outcome}
                 </dd>
@@ -126,6 +144,8 @@ function Room({
   running: boolean;
 }) {
   const { user } = useStudio();
+  const { t } = useText();
+  const text = t.room;
   const spoken = messages.filter(({ author }) => author !== "orchestrator");
   const playback = usePlayback(spoken.map(({ body }) => body));
   const { status, agents, objective, plan_reason } = discussion;
@@ -138,31 +158,32 @@ function Room({
   const answered = new Set(messages.map(({ author }) => author));
 
   function caption(agent: AgentId) {
-    if (running && speaking === agent) return "Working";
-    if (!agents.includes(agent)) return agents.length ? "Not called" : "";
-    return answered.has(agent) ? "Answered" : "Next";
+    if (running && speaking === agent) return text.captionWorking;
+    if (!agents.includes(agent)) return agents.length ? text.captionNotCalled : "";
+    return answered.has(agent) ? text.captionAnswered : text.captionNext;
   }
   function now() {
-    if (replaying) return `${authorName(spoken[playback.shown].author, user.name)} is speaking`;
-    if (status === "running" && !running) return "Paused";
-    if (running && speaking) return `${AGENTS[speaking].name} is working`;
-    return DISCUSSION_STATUS[status];
+    if (replaying) return text.speaking(authorName(spoken[playback.shown].author, user.name));
+    if (status === "running" && !running) return text.paused;
+    if (running && speaking) return text.working(AGENTS[speaking].name);
+    return t.status[status];
   }
 
   return (
-    <section aria-label="The room">
+    <section aria-label={text.label}>
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 pb-5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-5">
             <h1 className="text-2xl font-medium tracking-tight break-words sm:text-3xl">
-              {artworkTitle(artwork)}
+              {artworkTitle(artwork, t)}
             </h1>
             <p role="status" className="font-medium text-accent">
               {now()}
             </p>
           </div>
           <p className="mt-1 max-w-prose text-sm text-muted">
-            {OBJECTIVES[objective].label}. {plan_reason ?? "The Orchestrator is choosing who to call."}
+            {t.objectives[objective].label}.{" "}
+            {plan_reason ? <span lang={languageOf(discussion)}>{plan_reason}</span> : text.planning}
           </p>
         </div>
         {!running && spoken.length > 1 && <PlaybackControls {...playback} />}
@@ -176,24 +197,30 @@ function Room({
   );
 }
 
-function Timeline({ messages }: { messages: AgentMessage[] }) {
+function Timeline({ messages, spokenIn }: { messages: AgentMessage[]; spokenIn: Language }) {
   const { user } = useStudio();
+  const { t, language } = useText();
   return (
-    <ol role="log" aria-label="Discussion" className="mt-5 space-y-7">
+    <ol role="log" aria-label={t.room.log} className="mt-5 space-y-7">
       {messages.map((message) => {
         const { author } = message;
         const isAgent = author !== "artist" && author !== "orchestrator";
         const meta = (
           <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
             <span className="font-medium">{authorName(author, user.name)}</span>
-            {isAgent && <span className="text-muted">{AGENTS[author].role}</span>}
+            {isAgent && <span className="text-muted">{t.agents[author].role}</span>}
             <time dateTime={message.created_at} className="ml-auto text-xs text-muted tabular-nums">
-              {formatTime(message.created_at)}
+              {formatTime(message.created_at, language)}
             </time>
           </p>
         );
         const body = (
-          <p className="mt-1 leading-relaxed break-words whitespace-pre-line">{message.body}</p>
+          <p
+            lang={author === "artist" ? undefined : spokenIn}
+            className="mt-1 leading-relaxed break-words whitespace-pre-line"
+          >
+            {message.body}
+          </p>
         );
 
         if (author === "orchestrator") {
@@ -236,6 +263,7 @@ function YourTurn({
 }) {
   const router = useRouter();
   const { studio } = useStudio();
+  const text = useText().t.room;
   const sending = useAction();
   const writing = useAction();
   const noteId = useId();
@@ -258,22 +286,20 @@ function YourTurn({
       <form onSubmit={send} className="space-y-4">
         <div>
           <label htmlFor={noteId} className="block text-2xl font-medium tracking-tight">
-            Say something to the room
+            {text.say}
           </label>
           <textarea
             id={noteId}
             rows={3}
             maxLength={2000}
-            placeholder="Tell them what you meant"
+            placeholder={text.placeholder}
             value={body}
             onChange={(event) => setBody(event.target.value)}
             className={`${inputClass} mt-3`}
           />
         </div>
         <fieldset>
-          <legend className="text-sm text-muted">
-            Who should answer? Leave this empty and the Orchestrator decides.
-          </legend>
+          <legend className="text-sm text-muted">{text.who}</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {AGENT_IDS.map((agent) => (
               <label
@@ -296,18 +322,18 @@ function YourTurn({
             ))}
           </div>
         </fieldset>
-        {sending.error && <Notice tone="error">Your note was not sent. {sending.error}</Notice>}
+        {sending.error && <Notice tone="error">{text.notSent} {sending.error}</Notice>}
         <button type="submit" disabled={busy || !body.trim()} className={buttonClass()}>
-          {sending.pending ? "Sending" : "Say it"}
+          {sending.pending ? text.sending : text.send}
         </button>
-        <p className="text-sm text-muted">They stop, look at the work again, and answer you.</p>
+        <p className="text-sm text-muted">{text.after}</p>
       </form>
 
       <div className="space-y-4 border-t border-line pt-6">
-        {writing.error && <Notice tone="error">The report was not created. {writing.error}</Notice>}
+        {writing.error && <Notice tone="error">{text.reportFailed} {writing.error}</Notice>}
         {discussion.status === "reported" ? (
           <Link href={reportHref} className={buttonClass()}>
-            Read report version {reportVersion}
+            {text.readReport(reportVersion ?? 1)}
           </Link>
         ) : (
           <button
@@ -322,10 +348,10 @@ function YourTurn({
             className={buttonClass("secondary")}
           >
             {writing.pending
-              ? "Writing the report"
+              ? text.writing
               : reportVersion
-                ? `Create report version ${reportVersion + 1}`
-                : "Create the report"}
+                ? text.createVersion(reportVersion + 1)
+                : text.create}
           </button>
         )}
         <Limitation ids={["critique", "market"]} />
