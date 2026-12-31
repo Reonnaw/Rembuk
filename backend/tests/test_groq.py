@@ -85,6 +85,7 @@ def test_sends_a_small_jpeg_and_no_reasoning():
     assert seen["auth"] == "Bearer test-key"
     assert seen["reasoning_effort"] == "none"
     assert seen["max_completion_tokens"] == 150
+    assert seen["temperature"] == 0.3
     text, image = seen["messages"][1]["content"]
     assert text["text"] == "data"
     assert image["image_url"]["url"].startswith("data:image/jpeg;base64,")

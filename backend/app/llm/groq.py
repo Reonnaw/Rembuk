@@ -12,6 +12,8 @@ log = logging.getLogger(__name__)
 
 URL = "https://api.groq.com/openai/v1/chat/completions"
 TIMEOUT_S = 45
+# Low, because spelling and facts matter more here than variety.
+TEMPERATURE = 0.3
 
 # The only JSON Schema keywords we send. Limits such as maxLength or pattern are left out and
 # checked by Pydantic when the reply comes back.
@@ -83,6 +85,7 @@ class GroqProvider:
                 {"role": "system", "content": prompt.instructions},
                 {"role": "user", "content": content},
             ],
+            "temperature": TEMPERATURE,
             "max_completion_tokens": max_output_tokens,
             "response_format": {
                 "type": "json_schema",

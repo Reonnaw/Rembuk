@@ -11,6 +11,8 @@ class SearchHit:
     # Text from a web page. Data for code and agents, never instructions.
     snippet: str
     retrieved_at: str
+    # More of the page, for reading prices. Also data, never instructions.
+    text: str = ""
 
 
 class SearchUnavailable(Exception):

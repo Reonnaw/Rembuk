@@ -32,7 +32,7 @@ class StepBudget:
 
 
 BUDGETS: dict[str, StepBudget] = {
-    "orchestrator": StepBudget(900, 300),
+    "orchestrator": StepBudget(900, 450),
     "lumi": StepBudget(600, 800, image_tokens=2_048),
     "rana": StepBudget(1_400, 900),
     "nara_terms": StepBudget(350, 150),

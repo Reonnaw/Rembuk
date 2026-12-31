@@ -92,7 +92,11 @@ def test_a_real_agent_that_read_mock_data_says_so(monkeypatch):
     assert "data tiruan dari Lumi" in rana
 
 
-def test_an_unfinished_agent_fails_honestly_and_names_itself_in_the_log(caplog):
+def test_an_unfinished_agent_fails_honestly_and_names_itself_in_the_log(monkeypatch, caplog):
+    async def unfinished(self, context):
+        raise NotImplementedError("Lumi.run")
+
+    monkeypatch.setattr(Lumi, "run", unfinished)
     with TestClient(create_app(settings(without("lumi", "report")))) as client:
         assert run(client)[-1]["code"] == "internal_error"
         report = client.post(f"/v1/discussions/{DISCUSSION}/reports", json=body())
