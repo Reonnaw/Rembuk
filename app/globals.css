@@ -17,6 +17,11 @@
   --rana: #8c4a5a;
   --nara: #8a6a2f;
   --kavi: #4a5d4e;
+  /* Fills only. Text in Nara's color uses --nara. */
+  --nara-bright: #c08a2c;
+  --wall: #e6e4d8;
+  --floor: #d4cec0;
+  --stage: var(--bg);
 }
 
 [data-theme="dark"] {
@@ -36,6 +41,11 @@
   --rana: #d69baa;
   --nara: #d0af72;
   --kavi: #a3b8a7;
+  --nara-bright: #d0af72;
+  /* Light enough for dark hair and trousers to stand out. */
+  --wall: #5b5a52;
+  --floor: #45443d;
+  --stage: var(--wall);
 }
 
 @theme inline {
@@ -56,6 +66,8 @@
   --color-rana: var(--rana);
   --color-nara: var(--nara);
   --color-kavi: var(--kavi);
+  --color-wall: var(--wall);
+  --color-stage: var(--stage);
 
   --font-sans: var(--font-franklin), "Franklin Gothic Medium", Arial, sans-serif;
   --font-mono: var(--font-plex-mono), Consolas, monospace;
@@ -85,15 +97,142 @@
   label:has(input:not(:disabled)) {
     cursor: pointer;
   }
+}
 
-  @media (prefers-reduced-motion: reduce) {
-    * {
-      transition-duration: 0s !important;
+/* Things arrive from just below: pages when they open, messages when they are said. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    scale: 0.94;
+    translate: 0 8px;
+  }
+}
+@keyframes wave {
+  50% {
+    rotate: 14deg;
+  }
+}
+@keyframes talk {
+  50% {
+    scale: 1 0.35;
+  }
+}
+@keyframes dot {
+  40% {
+    opacity: 1;
+    translate: 0 -3px;
+  }
+}
+@keyframes drawer {
+  from {
+    translate: 100% 0;
+  }
+}
+@keyframes bloom {
+  from {
+    scale: 0;
+    rotate: -90deg;
+  }
+}
+
+@layer components {
+  .rise,
+  .page > * {
+    animation: rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+    animation-delay: calc(var(--i, 0) * 90ms);
+  }
+  .page > :nth-child(2) {
+    --i: 1;
+  }
+  .page > :nth-child(n + 3) {
+    --i: 2;
+  }
+
+  /* Follows the scroll position. Browsers without support show the content right away. */
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry calc(var(--i, 0) * 40px) entry min(100%, 200px + var(--i, 0) * 40px);
     }
+  }
+
+  .pop {
+    animation: pop 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+    transform-origin: bottom;
+  }
+
+  .room {
+    background: linear-gradient(to top, var(--floor) 4.3rem, var(--wall) 4.3rem);
+  }
+
+  .limb {
+    transition:
+      d 0.45s cubic-bezier(0.3, 0.8, 0.3, 1),
+      transform 0.45s cubic-bezier(0.3, 0.8, 0.3, 1);
+  }
+  .lift {
+    transition: translate 0.3s;
+  }
+  .lift[data-lifted] {
+    translate: 0 -4px;
+  }
+  .wave {
+    animation: wave 0.7s ease-in-out 0.4s 3;
+  }
+  .talk {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: talk 0.32s ease-in-out 6;
+  }
+  /* Runs only while an agent is working. */
+  .dots span {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ink);
+    opacity: 0.3;
+    animation: dot 1.1s infinite;
+  }
+  .dots span:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .dots span:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+
+  .petals {
+    transform-origin: 16px 13.5px;
+  }
+  .logo:hover .petals {
+    animation: bloom 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  dialog[open] {
+    animation: drawer 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition-duration: 0s !important;
   }
 }
 
 @media print {
+  * {
+    animation: none !important;
+  }
+
   .no-print {
     display: none !important;
   }

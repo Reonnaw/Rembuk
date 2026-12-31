@@ -124,12 +124,20 @@ appear next to the features they qualify.
 
 ## Design
 
-The interface borrows from museum wall labels and ledgers: hairline rules, flat surfaces, titles in
-italics, tabular figures.
+The interface borrows from museum wall labels and ledgers: hairline rules, titles in italics, tabular
+figures. The four agents sit around the artwork, and the discussion is staged as a scene.
 
+- `components/character.tsx` draws the agents as SVG after the character sheet: a standing figure with
+  a tool, a bust, a portrait, and the poses for listening, thinking, speaking and disagreeing.
+- `lib/domain/room.ts` turns the messages of a discussion into a pose per agent and one speech bubble.
+- `components/logo.tsx` holds the logo: a picture frame that is also a speech bubble, with a kawung of
+  four petals in the agents' colors. `app/icon.svg`, `app/favicon.ico` and `app/apple-icon.png` are the
+  same drawing. Change them together.
+- Motion is CSS only and lives in `app/globals.css`. Pages rise in when they open, sections follow the
+  scroll, and everything stops for readers who ask for reduced motion.
 - Libre Franklin, because Franklin Gothic is a common voice of museum labels.
 - IBM Plex Mono only for hashes and IDs, where similar characters must be told apart.
 - Navy marks the main action. Green marks provenance and Web3. Agent colors appear only on the
-  agents' marks.
+  agents, their names and the logo.
 - Colors are defined once in `app/globals.css`. Do not set text in Nara's color on `--sunk`: the
   contrast is 4.26 to 1, below the 4.5 minimum.

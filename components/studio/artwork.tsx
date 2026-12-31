@@ -1,16 +1,17 @@
 "use client";
 
+import { Easel } from "@/components/room-scene";
 import type { Artwork } from "@/lib/domain/types";
 import { artworkTitle, recordNumber } from "@/lib/format";
 import { useLoad, useStudio } from "./provider";
 
-export function ArtworkImage({ artwork, className = "" }: { artwork: Artwork; className?: string }) {
+function useArtworkUrl(artwork: Artwork) {
   const { studio } = useStudio();
-  const { data: url, error } = useLoad(
-    artwork.image_path,
-    () => studio.store.imageUrl(artwork.image_path),
-    { live: false },
-  );
+  return useLoad(artwork.image_path, () => studio.store.imageUrl(artwork.image_path), { live: false });
+}
+
+export function ArtworkImage({ artwork, className = "" }: { artwork: Artwork; className?: string }) {
+  const { data: url, error } = useArtworkUrl(artwork);
   if (error) {
     return <p className="p-3 text-sm text-danger">The image could not be loaded.</p>;
   }
@@ -24,6 +25,17 @@ export function ArtworkImage({ artwork, className = "" }: { artwork: Artwork; cl
       height={artwork.height}
       className={`object-contain ${url ? "" : "invisible"} ${className}`}
     />
+  );
+}
+
+/** The artwork as it stands in the discussion room. */
+export function ArtworkOnEasel({ artwork }: { artwork: Artwork }) {
+  const { width, height } = artwork;
+  const { data: url } = useArtworkUrl(artwork);
+  return (
+    <Easel width={width} height={height}>
+      {url && <image href={url} width={width} height={height} />}
+    </Easel>
   );
 }
 

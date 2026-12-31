@@ -50,12 +50,13 @@ export function RecommendationCard({
 
   const secondary = buttonClass("secondary");
   return (
-    <li className="border border-line bg-surface p-4 sm:p-5">
+    <li className="border border-line bg-surface p-4 transition-colors hover:border-control sm:p-5">
       <div className="flex items-center gap-2 text-sm">
         <AgentMark agent={rec.agent} small />
         <span className="font-medium">{agent}</span>
         <span
-          className={`ml-auto text-right ${
+          key={rec.status}
+          className={`pop ml-auto text-right ${
             rec.status === "pending" ? "text-muted" : "font-medium text-accent"
           }`}
         >

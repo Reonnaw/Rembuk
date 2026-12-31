@@ -183,7 +183,7 @@ function Section({
   const id = `${report.id}-${section.key}`;
 
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-6">
+    <section id={id} aria-labelledby={`${id}-title`} className="reveal scroll-mt-6">
       <h2 id={`${id}-title`} className="flex gap-3 text-xl font-medium">
         <span className="text-muted tabular-nums">{number}</span>
         {title}

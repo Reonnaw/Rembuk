@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { signOut } from "@/app/(auth)/actions";
 import { StudioProvider } from "@/components/studio/provider";
+import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getSessionUser } from "@/lib/auth";
 import { apiUrl, isDemoAccount } from "@/lib/env";
@@ -30,12 +31,12 @@ async function SignedIn({ children }: { children: ReactNode }) {
     <StudioProvider key={user.id} user={user}>
       <header className="no-print border-b border-line">
         <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-6 px-5 py-1 sm:px-8">
-          <Link href="/" className="inline-flex min-h-11 items-center font-semibold tracking-tight">
-            REMBUK
+          <Link href="/" className="inline-flex min-h-11 items-center">
+            <Logo />
           </Link>
           <nav aria-label="Studio" className="flex gap-5">
             <Link href="/studio" className={navLink}>
-              Catalogue
+              Your artworks
             </Link>
             <Link href="/studio/new" className={navLink}>
               New session
@@ -53,13 +54,13 @@ async function SignedIn({ children }: { children: ReactNode }) {
         </div>
       </header>
       {demoNotes.length > 0 && (
-        <p className="no-print bg-sunk px-5 py-2 text-sm text-muted sm:px-8">
-          <span className="mx-auto block max-w-7xl">
+        <p className="no-print bg-sunk py-2 text-sm text-muted">
+          <span className="mx-auto block max-w-7xl px-5 sm:px-8">
             <strong className="font-medium text-ink">Demo mode.</strong> {demoNotes.join(" ")}
           </span>
         </p>
       )}
-      <main className="mx-auto w-full max-w-7xl flex-1 px-5 pt-8 pb-20 sm:px-8">{children}</main>
+      <main className="page mx-auto w-full max-w-7xl flex-1 px-5 pt-8 pb-20 sm:px-8">{children}</main>
     </StudioProvider>
   );
 }

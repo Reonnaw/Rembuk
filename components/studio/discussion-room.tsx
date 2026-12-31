@@ -5,17 +5,21 @@ import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useId, useState, type FormEvent } from "react";
 import { AgentMark, authorName } from "@/components/agent-mark";
 import { Limitation } from "@/components/limitation";
+import { PlaybackControls, usePlayback } from "@/components/playback";
+import { RoomScene } from "@/components/room-scene";
 import { Notice, buttonClass, inputClass } from "@/components/ui";
 import { AGENTS, AGENT_IDS, OBJECTIVES } from "@/lib/domain/agents";
-import type { AgentId, AgentMessage, Discussion } from "@/lib/domain/types";
-import { DISCUSSION_STATUS, formatTime } from "@/lib/format";
-import { ArtworkImage, WallLabel } from "./artwork";
+import { readRoom } from "@/lib/domain/room";
+import type { AgentId, AgentMessage, Artwork, Discussion } from "@/lib/domain/types";
+import { DISCUSSION_STATUS, artworkTitle, formatTime } from "@/lib/format";
+import { ArtworkImage, ArtworkOnEasel, WallLabel } from "./artwork";
 import { LoadState } from "./load-state";
 import { MarketNotes } from "./market-notes";
 import { useAction, useLoad, useStudio } from "./provider";
 
 export function DiscussionRoom({ id }: { id: string }) {
   const { studio } = useStudio();
+  const uid = useId();
   const [runError, setRunError] = useState<string | null>(null);
   const { data, error, retry } = useLoad(`room:${id}`, async () => {
     const discussion = await studio.store.get("discussions", id);
@@ -43,104 +47,131 @@ export function DiscussionRoom({ id }: { id: string }) {
   const interrupted = discussion.status === "running" && !running;
 
   return (
-    <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14">
-      <aside className="space-y-6 lg:sticky lg:top-6 lg:self-start">
-        <div className="flex justify-center bg-sunk p-5 sm:p-8">
-          <ArtworkImage artwork={artwork} className="max-h-[40vh] max-w-full lg:max-h-[46vh]" />
+    <>
+      <Room
+        discussion={discussion}
+        artwork={artwork}
+        messages={messages}
+        speaking={studio.speaking(id)}
+        running={running}
+      />
+
+      <div className="mt-10 grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
+        <section aria-labelledby={`${uid}-said`} className="min-w-0">
+          <h2 id={`${uid}-said`} className="text-2xl font-medium tracking-tight">
+            What was said
+          </h2>
+          <Timeline messages={messages} />
+
+          {(discussion.status === "failed" || interrupted) && (
+            <div className="mt-8 space-y-4">
+              <Notice tone={interrupted ? "neutral" : "error"}>
+                {interrupted
+                  ? "This run was started somewhere else, or its tab was closed. Replies so far are saved. Continue only if no other tab is running it."
+                  : `The agents stopped before finishing. Replies so far are saved. ${runError ?? ""}`}
+              </Notice>
+              <button
+                type="button"
+                onClick={() => {
+                  setRunError(null);
+                  studio.requeue(id).catch((cause: Error) => setRunError(cause.message));
+                }}
+                className={buttonClass()}
+              >
+                Continue the discussion
+              </button>
+            </div>
+          )}
+        </section>
+
+        <div className="min-w-0 space-y-10">
+          {(discussion.status === "awaiting_artist" || discussion.status === "reported") && (
+            <YourTurn discussion={discussion} reportVersion={report?.version} />
+          )}
+          <aside aria-label="The artwork" className="space-y-5 border-ink not-first:border-t not-first:pt-6">
+            <div className="flex justify-center bg-sunk p-5">
+              <ArtworkImage artwork={artwork} className="max-h-72 max-w-full" />
+            </div>
+            <WallLabel artwork={artwork} />
+            <dl className="space-y-3 border-t border-line pt-4 text-sm">
+              <div>
+                <dt className="text-muted">Your intention</dt>
+                <dd className="mt-0.5 break-words whitespace-pre-line">{discussion.intention}</dd>
+              </div>
+              <div>
+                <dt className="text-muted">Desired outcome</dt>
+                <dd className="mt-0.5 break-words whitespace-pre-line">
+                  {discussion.desired_outcome}
+                </dd>
+              </div>
+            </dl>
+          </aside>
         </div>
-        <WallLabel artwork={artwork} as="h1" />
-        <dl className="space-y-3 border-t border-line pt-4 text-sm">
-          <div>
-            <dt className="text-muted">Your intention</dt>
-            <dd className="mt-0.5 break-words whitespace-pre-line">{discussion.intention}</dd>
-          </div>
-          <div>
-            <dt className="text-muted">Desired outcome</dt>
-            <dd className="mt-0.5 break-words whitespace-pre-line">{discussion.desired_outcome}</dd>
-          </div>
-        </dl>
-      </aside>
-
-      <div className="min-w-0">
-        <OrchestratorStatus
-          discussion={discussion}
-          speaking={studio.speaking(id)}
-          interrupted={interrupted}
-          answered={new Set(messages.map((message) => message.author as AgentId))}
-        />
-
-        <Timeline messages={messages} />
-
-        {(discussion.status === "failed" || interrupted) && (
-          <div className="mt-8 space-y-4">
-            <Notice tone={interrupted ? "neutral" : "error"}>
-              {interrupted
-                ? "This run was started somewhere else, or its tab was closed. Replies so far are saved. Continue only if no other tab is running it."
-                : `The agents stopped before finishing. Replies so far are saved. ${runError ?? ""}`}
-            </Notice>
-            <button
-              type="button"
-              onClick={() => {
-                setRunError(null);
-                studio.requeue(id).catch((cause: Error) => setRunError(cause.message));
-              }}
-              className={buttonClass()}
-            >
-              Continue the discussion
-            </button>
-          </div>
-        )}
-
-        {(discussion.status === "awaiting_artist" || discussion.status === "reported") && (
-          <YourTurn discussion={discussion} reportVersion={report?.version} />
-        )}
       </div>
-    </div>
+    </>
   );
 }
 
-function OrchestratorStatus({
+function Room({
   discussion,
+  artwork,
+  messages,
   speaking,
-  interrupted,
-  answered,
+  running,
 }: {
   discussion: Discussion;
+  artwork: Artwork;
+  messages: AgentMessage[];
   speaking: AgentId | null;
-  interrupted: boolean;
-  answered: Set<AgentId>;
+  running: boolean;
 }) {
-  const state = (agent: AgentId) => {
-    if (speaking === agent) return "Working";
-    if (!discussion.agents.includes(agent)) return discussion.agents.length ? "Not called" : "";
+  const { user } = useStudio();
+  const spoken = messages.filter(({ author }) => author !== "orchestrator");
+  const playback = usePlayback(spoken.map(({ body }) => body));
+  const { status, agents, objective, plan_reason } = discussion;
+  const replaying = !running && playback.shown < spoken.length - 1;
+  const room = readRoom(
+    agents,
+    replaying ? spoken.slice(0, playback.shown + 1) : spoken,
+    running ? speaking : null,
+  );
+  const answered = new Set(messages.map(({ author }) => author));
+
+  function caption(agent: AgentId) {
+    if (running && speaking === agent) return "Working";
+    if (!agents.includes(agent)) return agents.length ? "Not called" : "";
     return answered.has(agent) ? "Answered" : "Next";
-  };
+  }
+  function now() {
+    if (replaying) return `${authorName(spoken[playback.shown].author, user.name)} is speaking`;
+    if (status === "running" && !running) return "Paused";
+    if (running && speaking) return `${AGENTS[speaking].name} is working`;
+    return DISCUSSION_STATUS[status];
+  }
+
   return (
-    <section aria-label="Orchestrator" className="border border-line bg-surface">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-5 pt-4">
-        <h2 className="font-medium">Orchestrator</h2>
-        <p role="status" className="text-sm font-medium text-accent">
-          {interrupted
-            ? "Paused"
-            : speaking
-              ? `${AGENTS[speaking].name} is working`
-              : DISCUSSION_STATUS[discussion.status]}
-        </p>
+    <section aria-label="The room">
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 pb-5">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-5">
+            <h1 className="text-2xl font-medium tracking-tight break-words sm:text-3xl">
+              {artworkTitle(artwork)}
+            </h1>
+            <p role="status" className="font-medium text-accent">
+              {now()}
+            </p>
+          </div>
+          <p className="mt-1 max-w-prose text-sm text-muted">
+            {OBJECTIVES[objective].label}. {plan_reason ?? "The Orchestrator is choosing who to call."}
+          </p>
+        </div>
+        {!running && spoken.length > 1 && <PlaybackControls {...playback} />}
       </div>
-      <p className="px-5 pt-1 pb-4 text-sm text-muted">
-        {OBJECTIVES[discussion.objective].label}. {discussion.plan_reason ?? "Choosing who to call."}
-      </p>
-      <ul className="grid grid-cols-2 gap-px border-t border-line bg-line sm:grid-cols-4">
-        {AGENT_IDS.map((agent) => (
-          <li key={agent} className="flex items-center gap-3 bg-surface px-4 py-3 text-sm">
-            <AgentMark agent={agent} />
-            <span>
-              <span className="block font-medium">{AGENTS[agent].name}</span>
-              <span className="block text-muted">{state(agent)}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
+      <div className="-mx-5 sm:mx-0">
+        <RoomScene room={room} artist={user.name} caption={caption}>
+          <ArtworkOnEasel artwork={artwork} />
+        </RoomScene>
+      </div>
     </section>
   );
 }
@@ -148,7 +179,7 @@ function OrchestratorStatus({
 function Timeline({ messages }: { messages: AgentMessage[] }) {
   const { user } = useStudio();
   return (
-    <ol role="log" aria-label="Discussion" className="mt-8 space-y-8">
+    <ol role="log" aria-label="Discussion" className="mt-5 space-y-7">
       {messages.map((message) => {
         const { author } = message;
         const isAgent = author !== "artist" && author !== "orchestrator";
@@ -167,7 +198,7 @@ function Timeline({ messages }: { messages: AgentMessage[] }) {
 
         if (author === "orchestrator") {
           return (
-            <li key={message.id} className="border-t border-line pt-4 text-muted">
+            <li key={message.id} className="rise border-t border-line pt-4 text-muted">
               {meta}
               {body}
             </li>
@@ -175,14 +206,14 @@ function Timeline({ messages }: { messages: AgentMessage[] }) {
         }
         if (author === "artist") {
           return (
-            <li key={message.id} className="ml-8 border border-ink bg-surface p-4 sm:ml-16">
+            <li key={message.id} className="rise ml-8 border border-ink bg-surface p-4 sm:ml-16">
               {meta}
               {body}
             </li>
           );
         }
         return (
-          <li key={message.id} className="grid grid-cols-[auto_1fr] gap-4">
+          <li key={message.id} className="rise grid grid-cols-[auto_1fr] gap-4">
             <AgentMark agent={author} />
             <div className="min-w-0">
               {meta}
@@ -223,19 +254,20 @@ function YourTurn({
   }
 
   return (
-    <div className="mt-10 space-y-8 border-t border-ink pt-6">
+    <div className="space-y-8">
       <form onSubmit={send} className="space-y-4">
         <div>
-          <label htmlFor={noteId} className="block font-medium">
-            Correct them, add context, or ask something
+          <label htmlFor={noteId} className="block text-2xl font-medium tracking-tight">
+            Say something to the room
           </label>
           <textarea
             id={noteId}
             rows={3}
             maxLength={2000}
+            placeholder="Tell them what you meant"
             value={body}
             onChange={(event) => setBody(event.target.value)}
-            className={`${inputClass} mt-2`}
+            className={`${inputClass} mt-3`}
           />
         </div>
         <fieldset>
@@ -258,19 +290,17 @@ function YourTurn({
                   }
                   className="size-4 accent-surface"
                 />
+                <AgentMark agent={agent} small />
                 {AGENTS[agent].name}
               </label>
             ))}
           </div>
         </fieldset>
         {sending.error && <Notice tone="error">Your note was not sent. {sending.error}</Notice>}
-        <button
-          type="submit"
-          disabled={busy || !body.trim()}
-          className={buttonClass("secondary")}
-        >
-          {sending.pending ? "Sending" : "Send to the room"}
+        <button type="submit" disabled={busy || !body.trim()} className={buttonClass()}>
+          {sending.pending ? "Sending" : "Say it"}
         </button>
+        <p className="text-sm text-muted">They stop, look at the work again, and answer you.</p>
       </form>
 
       <div className="space-y-4 border-t border-line pt-6">
@@ -289,7 +319,7 @@ function YourTurn({
                 router.push(reportHref);
               })
             }
-            className={buttonClass()}
+            className={buttonClass("secondary")}
           >
             {writing.pending
               ? "Writing the report"

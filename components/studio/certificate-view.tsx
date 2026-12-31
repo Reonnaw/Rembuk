@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Limitation } from "@/components/limitation";
+import { LogoMark } from "@/components/logo";
 import { buttonClass } from "@/components/ui";
 import type { Artwork, ArtworkHash, Certificate as CertificateRow } from "@/lib/domain/types";
 import { formatTime } from "@/lib/format";
@@ -61,8 +62,11 @@ export function Certificate({
       </div>
 
       <article className="border border-ink bg-surface p-6 sm:p-12">
-        <header className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2 border-b border-ink pb-5">
-          <h1 className="text-2xl font-medium tracking-tight sm:text-3xl">Digital Certificate</h1>
+        <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2 border-b border-ink pb-5">
+          <h1 className="flex items-center gap-3 text-2xl font-medium tracking-tight sm:text-3xl">
+            <LogoMark className="size-9" />
+            Digital Certificate
+          </h1>
           <p className="font-mono text-provenance">{certificate.reference}</p>
         </header>
         <div className="grid gap-8 py-8 sm:grid-cols-[2fr_3fr] sm:gap-12">
