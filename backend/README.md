@@ -1,7 +1,7 @@
 # Backend REMBUK
 
-Kerangka layanan agen. Endpoint, autentikasi, penyimpanan, persetujuan, dan penerbitan sudah berjalan.
-Agennya masih **tiruan** secara default: setiap teksnya berawalan `[DATA TIRUAN]` atau `[MOCK DATA]`, dan
+Layanan agen REMBUK. Semua agen dan laporan sudah ditulis dan berjalan dengan `MOCK_AGENTS=false`.
+Secara default agennya masih **tiruan**: setiap teksnya berawalan `[DATA TIRUAN]` atau `[MOCK DATA]`, dan
 tidak ada LLM yang dipanggil.
 
 Rancangan: [docs/ai-architecture.md](../docs/ai-architecture.md).
@@ -47,8 +47,6 @@ GROQ_API_KEY=...
 ```
 
 - Agen asli membutuhkan `GROQ_API_KEY`. Nara asli juga membutuhkan `TAVILY_API_KEY`.
-- Bagian yang belum ditulis menghasilkan `error` dengan kode `internal_error`. Log menyebut namanya,
-  misalnya `not implemented yet: Lumi.run`.
 - Agen asli yang membaca hasil tiruan diberi catatan pada pesannya, dan listing tetap bertanda `is_mock`.
 - **Mulai diskusi baru** setelah mengganti `MOCK_AGENTS`. Hasil yang tersimpan tidak dibuat ulang.
 - `GET /health` menampilkan bagian yang sedang tiruan di `mocked`.
@@ -63,20 +61,7 @@ GROQ_API_KEY=...
 | `app/user_data.py` | Membaca data seniman dengan token mereka |
 | `app/planning.py`, `app/runner.py` | Aturan rencana, urutan agen, event, dan kelanjutan proses |
 | `app/publishing.py` | Revisi, persetujuan, penerbitan, penarikan |
-| `app/agents/` | Agen (TODO) dan agen tiruan |
-| `app/llm/`, `app/search/` | Interface, anggaran token, provider (TODO) |
-| `app/pricing.py`, `app/report.py` | Harga dan laporan (TODO) |
+| `app/agents/` | Agen dan agen tiruannya |
+| `app/llm/`, `app/search/` | Interface, anggaran token, provider |
+| `app/pricing.py`, `app/report.py` | Harga dan laporan, tanpa LLM |
 | `app/i18n.py` | Teks dua bahasa |
-
-## Urutan TODO
-
-Cari `TODO(` di `app/`. Uji setiap langkah sebelum melanjutkan.
-
-1. `1a` `llm/groq.py`, lalu `1b` `llm/gateway.py`
-2. `2a` `agents/orchestrator.py`, `2b` `agents/lumi.py`, `2c` `agents/rana.py`
-3. `3a` `search/tavily.py`, `3b` dan `3c` `pricing.py`, `3d` sampai `3f` `agents/nara.py`
-4. `4` `agents/kavi.py`
-5. `5` `report.py`
-6. Isi `MOCK_AGENTS=false`
-
-Setiap agen bisa diuji sendiri setelah langkah 1, dengan cara di atas.
